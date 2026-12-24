@@ -50,7 +50,7 @@ function collide(c) {
     };
     W.near(x, z).forEach(test); G.bars.forEach(test); G.wrecks.forEach(test);
   }
-  if (hit > 6) { const d = (hit - 5) * .55; c.cond = Math.max(0, c.cond - d); for (let k = 0; k < 5; k++) spark(c.hx, c.y + .8, c.hz); if (c === G.p) { G.shake = Math.min(.8, hit * .035); SND.fx('hit'); if (hit > 20) UI.burst(['WHAM!', 'CRUNCH!', 'BAM!'][Math.floor(Math.random() * 3)], c.x, c.z); } }
+  if (hit > 6) { const d = (hit - 5) * .55; c.cond = Math.max(0, c.cond - d); for (let k = 0; k < 5; k++) spark(c.hx, c.y + .8, c.hz); if (c === G.p) { G.shake = Math.min(.8, hit * .035); SND.fx('hit'); } }
 }
 function carCar(a, b, mb = 1) {
   for (const p of [1.35, -1.35]) for (const q of [1.35, -1.35]) {
@@ -112,19 +112,19 @@ function resetToTrack() { const p = G.p, q = W.pathAt(G.race.P, p.prog); p.x = q
 function stepRace(dt) {
   const R = G.race, p = G.p; if (R.script) return stepCrash(dt);
   const before = Math.ceil(-R.t); R.t += dt; if (R.t < 0) { const n = Math.ceil(-R.t); if (n < R.last && n <= 3) { R.last = n; UI.count(n); SND.fx('count'); } return; }
-  if (!R.go) { R.go = 1; UI.count('GO!'); SND.fx('go'); }
+  if (!R.go) { R.go = 1; UI.count('Go'); SND.fx('go'); }
   progress(p, R.P); if (!R.over) R.opp.forEach(a => drive(a, R, dt)); R.opp.forEach((a, i) => { carCar(p, a); for (let k = i + 1; k < R.opp.length; k++) carCar(a, R.opp[k]); });
   R.pos = 1 + R.opp.filter(a => a.prog > p.prog || (a.fin && !p.fin)).length; const nx = R.P.corners.findIndex((c, i) => R.P.pts.filter(q => q.c)[i].s > p.prog); if (nx !== R.gate) { if (R.gate !== undefined && R.t > 1) SND.fx('gate'); R.gate = nx; }
   R.opp.forEach(a => { if (a.prog >= R.P.len) a.fin = 1; });
   if (R.crashS && p.prog > R.crashS) { const a = R.opp[0]; R.script = { t: 0, x: p.x, z: p.z, v: Math.max(30, speed(p)), a, az: a.z, ax: p.x + 7 }; p.h = Math.PI; a.h = Math.PI; UI.hud(false); return; }
-  if (!R.over && p.prog >= R.P.len) { R.over = 1; const win = R.pos === 1; SND.fx(win ? 'win' : 'lose'); UI.burst(win ? 'WINNER!' : ['', '', '2ND', '3RD', '4TH'][R.pos]); setTimeout(() => endRace(win), 1500); }
+  if (!R.over && p.prog >= R.P.len) { R.over = 1; const win = R.pos === 1; SND.fx(win ? 'win' : 'lose'); UI.burst(win ? 'Winner' : ['', '', '2nd', '3rd', '4th'][R.pos]); setTimeout(() => endRace(win), 1500); }
 }
 // The scripted end of the first race
 function stepCrash(dt) {
   const C = G.race.script, p = G.p, a = C.a; dt *= C.t > .6 && !C.land ? .62 : 1; C.t += dt; const e = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }; p.x -= C.v * dt; a.x = p.x + .8 + (C.ax - p.x) * 0 + 6 * (1 - e(C.t / .7)); if (C.land) a.x = C.jx -= C.v * dt * 1.2, 0;
-  const dst = p.x - 305; if (C.k === undefined) C.k = 0; C.k = clamp(1 - (dst - 8) / 34, 0, 1); p.z = C.z + (-4.6 - C.z) * e(C.k); a.z = C.k > 0 ? Math.max(p.z + 2.7, C.k > .95 ? 0 : -99) : C.az + (Math.max(p.z + 2.7, -1) - C.az) * e(C.t / .7); a.h = Math.PI + (C.k > 0 && C.k < 1 ? .12 : 0); if (C.k > .05 && C.k < .9) { if (!C.hit) { C.hit = 1; SND.fx('hit'); UI.burst('SHOVE!', p.x, p.z); } G.shake = .35; spark(p.x, 1, p.z + 1.2); }
+  const dst = p.x - 305; if (C.k === undefined) C.k = 0; C.k = clamp(1 - (dst - 8) / 34, 0, 1); p.z = C.z + (-4.6 - C.z) * e(C.k); a.z = C.k > 0 ? Math.max(p.z + 2.7, C.k > .95 ? 0 : -99) : C.az + (Math.max(p.z + 2.7, -1) - C.az) * e(C.t / .7); a.h = Math.PI + (C.k > 0 && C.k < 1 ? .12 : 0); if (C.k > .05 && C.k < .9) { if (!C.hit) { C.hit = 1; SND.fx('hit'); } G.shake = .35; spark(p.x, 1, p.z + 1.2); }
   if (p.x <= 295 && !C.air) C.air = .001, C.vy = 10; if (!C.air) { p.y = W.ground(p.x, p.z); p.pitch = p.y > .1 ? .25 : 0; }
-  else if (!C.land) { C.air += dt; C.vy -= 15 * dt; p.y = Math.max(0, p.y + C.vy * dt); p.pitch = .25 - C.air * .4; p.roll = Math.min(Math.PI, C.air * 2.4); if (p.y <= 0 && C.air > .5) { C.land = 1; C.jx = a.x; p.roll = Math.PI; p.pitch = 0; SND.fx('crash'); G.shake = 1.2; UI.burst('KRASH!', p.x, p.z); for (let i = 0; i < 30; i++) puff(p.x, 1, p.z, i % 3 ? 0xfff6df : 0xff8a3d, 2.2, 1.2); } }
+  else if (!C.land) { C.air += dt; C.vy -= 15 * dt; p.y = Math.max(0, p.y + C.vy * dt); p.pitch = .25 - C.air * .4; p.roll = Math.min(Math.PI, C.air * 2.4); if (p.y <= 0 && C.air > .5) { C.land = 1; C.jx = a.x; p.roll = Math.PI; p.pitch = 0; SND.fx('crash'); G.shake = 1.2; for (let i = 0; i < 30; i++) puff(p.x, 1, p.z, i % 3 ? 0xc8c0b8 : 0xffc531, 2.2, 1.2); } }
   else { C.v *= Math.exp(-2.6 * dt); p.h += C.v * .03 * dt; spark(p.x, .3, p.z); C.land += dt; if (C.land > 2.4 && !C.end) { C.end = 1; G.crashAt = { x: p.x, z: p.z }; endRace(false); } }
 }
 function endRace(win) {
@@ -183,13 +183,13 @@ function discover() {
 // Scenes ---------------------------------------------------------------------------
 function STORY(id, cb) {
   const s = SCENES[id]; G.mode = 'cine'; UI.hud(false); const L = { ...W.loc, crash: G.crashAt || { x: 262, z: -4 }, benny: racePoint('benny') }, o = L[s.cam];
-  const base = { home: [16, 9, 20, -2, 5, -8], meet: [2, 8, 24, 0, 1.5, -6], crash: [9, 5, 13, -1, .8, 0], henry: [22, 8, 17, -4, 2, -6], benny: [11, 5, 12, 0, 1.2, 0] }[s.cam];
+  const base = { home: [21, 5.5, 9, -4, 3.2, -9], meet: [2, 8, 24, 0, 1.5, -6], crash: [9, 5, 13, -1, .8, 0], henry: [22, 8, 17, -4, 2, -6], benny: [8.5, 4, 8.5, 0, 1.2, 0] }[s.cam];
   G.cine = { o, base, cars: s.cars.map(([w, x, z, h, k, c, flip]) => { const a = mkCar(k, c, L[w].x + x, L[w].z + z, h); if (flip) a.roll = Math.PI; return a; }), peds: s.peds ? Array.from({ length: 16 }, (_, i) => ({ k: 'p' + i % 5, x: o.x + Math.cos(i * 2.4) * (5 + i * .55), z: o.z + Math.sin(i * 2.4) * (4 + i * .5) + 1, h: i * 2.4 + Math.PI, ph: i, hop: 0 })) : [], t: 0, smoke: s.cam === 'crash' };
   UI.dialog(s.lines, () => UI.fade(() => { G.cine = null; cb(); }));
 }
 function toWorld(x, z, h) { G.p = ownCar(x, z, h); G.mode = 'drive'; G.race = null; G.mission = null; G.wrecks = []; G.bars = []; G.traffic.forEach(t => spawnTraffic(t)); G.peds.forEach(p => p.live = 0); snapCam(); UI.hud(true); }
 function newGame(look) { G.S = G.fresh(look); G.p = mkCar('sable', 0, 0, 0, 0); G.save(); STORY('arrive', () => STORY('meet', () => { startRace('jason'); UI.help(); })); }
-function resume() { const S = G.S = G.load(); SND.set(S.sound, S.music); if (S.stage !== 'free') return newGame(S.look); toWorld(W.loc.home.x - 12, W.loc.home.z, 0); checkStory(); }
+function resume() { const S = G.S = G.load(); SND.set(S.sound, S.music); GFX.setLow(S.gfx === 'low'); if (S.stage !== 'free') return newGame(S.look); toWorld(W.loc.home.x - 12, W.loc.home.z, 0); checkStory(); }
 // Camera and frame --------------------------------------------------------------------
 function snapCam() { G.cam.h = G.p.h; G.cam.x = G.p.x; G.cam.z = G.p.z; }
 function view(dt) {
@@ -203,8 +203,8 @@ function view(dt) {
 const flatQ = (a, x, y, z, h, l, w, col, mat, al, ch) => { const c = Math.cos(h), s = Math.sin(h), P = (u, v) => [x + c * u - s * v, y, z + s * u + c * v], q = ch ? [P(-l, -w), P(0, -w * .0), P(-l, w), P(-l * 1.6, 0)] : [P(-l, w), P(l, w), P(l, -w), P(-l, -w)], U = [[-1, -1], [1, -1], [1, 1], [-1, 1]], C = GFX.hex(col); for (const i of [0, 1, 2, 0, 2, 3]) a.push(...q[i], 0, 1, 0, ...C, mat, ...U[i], al, 0); };
 let dynB, skidB, skidDirty = true; const rgb = CARS.paints.map(h => GFX && GFX.hex(h));
 function draw(dt) {
-  const v = view(dt), items = [], gl = [], cx = v.at[0], cz = v.at[2], C = (c, sh) => { const m = GFX.model(c.x, c.y + (c.roll ? 1.0 * (1 - Math.cos(c.roll)) : 0) + .01, c.z, c.hs !== undefined ? c.hs : c.h, c.pitch, c.roll + c.lean, CARS.SC); items.push({ buf: CARS.buf[c.s.body], m, tint: rgb[c.paint] }); if (!c.wreck && !c.roll) gl.push({ buf: CARS.props.cone, m: GFX.model(c.x, 0, c.z, c.h) }); };
-  const near = (o, r) => Math.abs(o.x - cx) < r && Math.abs(o.z - cz) < r, far = G.mode === 'title' ? 260 : 150;
+  const v = view(dt), items = [], gl = [], blobs = [], cx = v.at[0], cz = v.at[2], C = (c, sh) => { const m = GFX.model(c.x, c.y + (c.roll ? 1.0 * (1 - Math.cos(c.roll)) : 0) + .01, c.z, c.hs !== undefined ? c.hs : c.h, c.pitch, c.roll + c.lean, CARS.SC); const lod = c !== G.p && !G.cine && Math.hypot(c.x - cx, c.z - cz) > 30 ? '-lo' : ''; if (c.y < 2.5) blobs.push({ buf: CARS.props.blob, m: GFX.model(c.x, c.y, c.z, c.hs !== undefined ? c.hs : c.h) }); items.push({ buf: CARS.buf[c.s.body + lod], m, tint: rgb[c.paint] }); if (!c.wreck && !c.roll) gl.push({ buf: CARS.props.cone, m: GFX.model(c.x, 0, c.z, c.h) }); };
+  const near = (o, r) => Math.abs(o.x - cx) < r && Math.abs(o.z - cz) < r, far = G.mode === 'title' || G.cine || (G.race && G.race.script) ? 230 : 95;
   for (const k of W.knock) if (!(k.t !== 'lamp' && G.mode === 'title') && near(k, k.t === 'lamp' ? 75 : 55)) items.push({ buf: CARS.props[k.t], m: GFX.model(k.x, k.y || 0, k.z, k.h, k.down ? k.r : 0) });
   W.display.forEach((d, i) => { if (near(d, 90)) { const c = mkCar(['kestrel', 'dorado', 'sable', 'vanta'][i], [2, 1, 0, 5][i], d.x, d.z, d.h); c.wreck = 1; C(c); } });
   const ped = p => { const w = Math.abs(Math.sin(G.t * 9 + p.ph)); items.push({ buf: CARS.props[p.k], m: GFX.model(p.x, p.hop ? .7 * Math.sin(p.hop / .35 * 3.1) + .1 : w * .12, p.z, p.h, 0, 0, 1.05) }); };
@@ -215,11 +215,13 @@ function draw(dt) {
     for (const m of markers()) if (near(m, 110)) { gl.push({ buf: CARS.props.disc, m: GFX.model(m.x, 0, m.z, 0, 0, 0, 7 + Math.sin(G.t * 4), 1) }); items.push({ buf: CARS.props.arrow, m: GFX.model(m.x, 6 + Math.sin(G.t * 3) * .6, m.z, G.t * 1.5), noShadow: 1 }); }
     if (G.race && !G.race.script) { const e = G.race.P.end, q = W.pathAt(G.race.P, G.race.P.len - 1); if (near(e, 120)) items.push({ buf: CARS.props.beam, m: GFX.model(e.x, 0, e.z, q.h), noShadow: 1 }, ...[-8, 8].map(o => ({ buf: CARS.props.pillar, m: GFX.model(e.x - Math.sin(q.h) * o, 0, e.z + Math.cos(q.h) * o, 0) }))); }
   }
-  const dy = []; if (G.mode === 'race' && !G.race.script || G.mode === 'drive') { const pts = G.race ? null : G.route; if (G.race) for (let k = 0; k < 9; k++) { const s = Math.ceil(G.p.prog / 11) * 11 + 11 + k * 11; if (s < G.race.P.len) { const q = W.pathAt(G.race.P, s); flatQ(dy, q.x, .3, q.z, q.h, 2, 2, 0x35e0d0, 10, .75 - k * .06, 1); } } else if (pts) { let acc = 0, nxt = 12, n = 0; for (let i = 1; i < pts.length && n < 8; i++) { const a = pts[i - 1], b = pts[i], l = dist(a, b), h = Math.atan2(b.z - a.z, b.x - a.x); while (nxt < acc + l && n < 8) { const t = (nxt - acc) / l; flatQ(dy, a.x + (b.x - a.x) * t, .3, a.z + (b.z - a.z) * t, h, 1.7, 1.7, 0xffc531, 10, .8 - n * .08, 1); nxt += 12; n++; } acc += l; } } }
+  const dy = []; if (G.mode === 'race' && !G.race.script || G.mode === 'drive') { const pts = G.race ? null : G.route; if (G.race) for (let k = 0; k < 9; k++) { const s = Math.ceil(G.p.prog / 11) * 11 + 11 + k * 11; if (s < G.race.P.len) { const q = W.pathAt(G.race.P, s); flatQ(dy, q.x, .3, q.z, q.h, 2, 2, 0x35e0d0, 10, .75 - k * .06, 1); } } else if (pts) { let acc = 0, nxt = 12, n = 0; for (let i = 1; i < pts.length && n < 8; i++) { const a = pts[i - 1], b = pts[i], l = dist(a, b), h = Math.atan2(b.z - a.z, b.x - a.x); while (nxt < acc + l && n < 8) { const t = (nxt - acc) / l; flatQ(dy, a.x + (b.x - a.x) * t, .3, a.z + (b.z - a.z) * t, h, 1.7, 1.7, 0xff4d7a, 10, .85 - n * .08, 1); nxt += 12; n++; } acc += l; } } }
   for (const q of G.puffs) { const r = q.s * (q.c === 0xffc531 ? 1 : 1.8 - q.l / q.L); flatQ(dy, q.x, q.y + .3, q.z, 0, r, r, q.c, 9, Math.min(1, q.l / q.L * 1.6), 0); }
   dynB.set(dy); if (skidDirty) { const a = []; for (const s of G.skids) flatQ(a, s.x, .05 + (s.k % 9) * .002, s.z, s.h, s.l, .22, 0x17101f, 10, .5, 0); skidB.set(a); skidDirty = false; }
-  const vis = W.chunks.filter(c => Math.hypot(c.x - cx, c.z - cz) < far + 40), sc = vis.filter(c => Math.hypot(c.x - cx, c.z - cz) < 150);
-  G.view = { ...v, time: G.t, statics: vis.flatMap(c => [c.s, c.c]), casters: sc.map(c => c.c), glows: vis.map(c => c.g), items, glowItems: gl, dyn: dynB, skid: skidB }; GFX.render(G.view);
+  const src = G.cine ? G.cine.o : G.mode !== 'title' && G.p ? G.p : { x: cx, z: cz }, ls = W.knock.filter(k => k.lx !== undefined && !k.down && Math.abs(k.lx - src.x) < 70 && Math.abs(k.lz - src.z) < 70).sort((a, b) => (a.lx - src.x) ** 2 + (a.lz - src.z) ** 2 - (b.lx - src.x) ** 2 - (b.lz - src.z) ** 2).slice(0, 6), lamps = new Float32Array(18); for (let i = 0; i < 6; i++) lamps.set(ls[i] ? [ls[i].lx, 6, ls[i].lz] : [src.x, -999, src.z], i * 3);
+  const hp = G.p && !G.cine && G.mode !== 'title' && !G.p.roll ? [G.p.x + Math.cos(G.p.h) * 2.2, G.p.y + .75, G.p.z + Math.sin(G.p.h) * 2.2, 1] : [0, 0, 0, 0], hd = G.p ? [Math.cos(G.p.h), -.06, Math.sin(G.p.h)] : [1, 0, 0];
+  const vis = W.chunks.filter(c => Math.hypot(c.x - cx, c.z - cz) < far + 40), sc = vis.filter(c => Math.hypot(c.x - cx, c.z - cz) < 1);
+  G.view = { ...v, blobs, lamps, headP: hp, headD: hd, time: G.t, statics: vis.flatMap(c => [c.s, c.c]), casters: sc.map(c => c.c), glows: vis.map(c => c.g), items, glowItems: gl, dyn: dynB, skid: skidB }; GFX.render(G.view);
 }
 let acc = 0, last = 0, slow = 0, hudT = 0, skN = 0;
 function tick(dt) {
@@ -237,10 +239,10 @@ function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000 || 0); last = now; UI.pad(); acc += dt; let n = 0; while (acc >= 1 / 60 && n++ < 6) { tick(1 / 60); acc -= 1 / 60; } if (n >= 6) acc = 0;
   if (now - G.routeT > 400) { G.routeT = now; gpsTick(); } draw(dt); if (now - hudT > 50) { hudT = now; UI.update(); }
   const live = G.mode === 'drive' || (G.mode === 'race' && !(G.race.script && G.race.script.land)); SND.engine(G.p ? speed(G.p) : 0, G.inp.gas, G.p ? Math.max(0, G.p.slip - 3) : 0, live); SND.tick(G.mode === 'race');
-  if (dt > .03 && dt < .1) { if (++slow > 90 && GFX.getQuality() > .5) { GFX.setQuality(GFX.getQuality() - .2); slow = 0; } } else slow = Math.max(0, slow - 1);
+  if (dt > .03 && dt < .1) { if (++slow > 90) { slow = 0; if (GFX.getQuality() > .65) GFX.setQuality(GFX.getQuality() - .15); else if (!GFX.isLow() && G.S && !G.S.gfx) { GFX.setLow(true); GFX.setQuality(1); } } } else slow = Math.max(0, slow - 1);
 }
 async function boot() {
   if (!GFX) { $('load').textContent = 'This phone or browser has no WebGL 2, which Newhall needs.'; return; }
-  try { await Promise.race([Promise.all([document.fonts.load('40px Anton'), document.fonts.load('20px "Comic Relief"')]), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
+  try { await Promise.race([Promise.all([document.fonts.load('800 40px Montserrat')]), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
   CARS.init(); W.build(); W.knock.forEach(k => { k.ix = k.x; k.iz = k.z; }); dynB = new GFX.Buf(null, true); skidB = new GFX.Buf(null, true); G.traffic = Array.from({ length: 16 }, () => ({ live: false })); G.peds = Array.from({ length: 22 }, () => ({ live: 0 })); UI.init(); $('load').remove(); UI.title(); requestAnimationFrame(frame);
 }
