@@ -3,7 +3,7 @@
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const UI = (() => {
   const OR = '#ff6a2b';
-  let ctxF = null, tT, keys = {}, ptr = { s: 0, gas: 0, brake: 0, hand: 0 }, base, back = null, unit = 10, redraw = null;
+  let ctxF = null, tT, keys = {}, ptr = { s: 0, gas: 0, brake: 0, hand: 0 }, base, back = null, unit = 10, redraw = null, fadeG = null;
   const measure = () => { unit = parseFloat(getComputedStyle(document.documentElement).fontSize); if (redraw && !$('panel').hidden) redraw(); if (G.show) G.show.n = 3; };
   const panel = (html, cls = '') => { const p = $('panel'); G.show = null; redraw = null; p.className = cls; p.innerHTML = html; p.hidden = false; api.hud(false); Object.assign(ptr, { s: 0, gas: 0, brake: 0, hand: 0 }); return p; };
   const open = (html, cls, onBack) => { G.mode = 'menu'; back = onBack || close; return panel(html, cls); };
@@ -24,16 +24,21 @@ const UI = (() => {
   const glow = (g, pts, w) => { const p = poly(pts); g.lineCap = g.lineJoin = 'round'; g.strokeStyle = OR; for (const [k, a] of [[5.5, .08], [3.4, .13], [2, .25], [1, 1]]) { g.globalAlpha = a; g.lineWidth = w * k; g.stroke(p); } g.globalAlpha = 1; };
   const hexa = (g, x, y, r, hot, t) => { g.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.closePath(); g.fillStyle = hot ? '#fff' : '#111315'; g.fill(); g.lineWidth = r * .24; g.strokeStyle = hot ? OR : '#fff'; g.stroke(); if (t) { g.fillStyle = hot ? '#111315' : '#fff'; g.font = `600 ${r * 1.15}px "Instrument Sans",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x, y + r * .08); } };
   const arrow = (g, x, y, r, h) => { g.save(); g.translate(x, y); g.rotate(h); g.beginPath(); g.moveTo(r, 0); g.lineTo(-r * .85, r * .8); g.lineTo(-r * .4, 0); g.lineTo(-r * .85, -r * .8); g.closePath(); g.fillStyle = OR; g.fill(); g.lineWidth = r * .16; g.strokeStyle = '#0a0500'; g.stroke(); g.restore(); };
-  const spotDot = (g, x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = r * .4; g.strokeStyle = '#0a0500'; g.stroke(); };
+  const spotDot = (g, x, y, r, c = '#fff', e = '#0a0500') => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = c; g.fill(); g.lineWidth = r * .4; g.strokeStyle = e; g.stroke(); };
+  const away = () => { const d = G.route ? MAP.length(G.route) : 0; return d < 995 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1) + ' km'; }; // road distance to the place on the GPS
   const was = {}, put = (id, t) => { t = String(t); if (was[id] !== t) $(id).textContent = was[id] = t; };
   const css = h => '#' + h.toString(16).padStart(6, '0');
   function mini() {
-    const g = $('mini').getContext('2d'), p = G.p, k = .8, cx = 136, cy = 162, rot = -G.cam.h - Math.PI / 2, c = Math.cos(rot), s = Math.sin(rot), at = q => [cx + ((q.x - p.x) * c - (q.z - p.z) * s) * k, cy + ((q.x - p.x) * s + (q.z - p.z) * c) * k];
-    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 272, 272); g.translate(cx, cy); g.rotate(rot); g.scale(k, k); g.translate(-p.x, -p.z); g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#fff';
+    const g = $('mini').getContext('2d'), p = G.p, k = .8, O = 152, R = 135, cx = O, cy = O + 26, rot = -G.cam.h - Math.PI / 2, c = Math.cos(rot), s = Math.sin(rot), at = q => [cx + ((q.x - p.x) * c - (q.z - p.z) * s) * k, cy + ((q.x - p.x) * s + (q.z - p.z) * c) * k];
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 304, 304); g.translate(cx, cy); g.rotate(rot); g.scale(k, k); g.translate(-p.x, -p.z); g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#fff';
     const E = W.edgesNear(p.x, p.z, 230); for (const b of [false, true]) { g.globalAlpha = b ? .92 : .7; g.lineWidth = (b ? 6.4 : 3.8) / k; for (const e of E) if (big(e) === b) g.stroke(road(e)); } g.globalAlpha = 1;
     const M = G.mission; if (M && M.zone) { g.fillStyle = 'rgba(255,106,43,.35)'; g.beginPath(); g.arc(M.zone.x, M.zone.z, M.zone.r, 0, 7); g.fill(); } if (G.race) glow(g, G.race.P.pts, 7 / k); else if (G.route) glow(g, G.route, 7 / k); g.setTransform(1, 0, 0, 1, 0, 0);
-    const L = markers(), goal = M ? M.target : G.waypoint; if (goal && !M) L.push({ ...goal, k: 'goal' }); let far = null; for (const m of L) { const [x, y] = at(m), d = Math.hypot(x - 136, y - 136); if (d < 116) hexa(g, x, y, 13, m.k === 'goal'); else if (m.k === 'goal' || !far || (!far.hot && d < far.d)) far = { x, y, d, hot: m.k === 'goal' }; }
-    if (far) hexa(g, 136 + (far.x - 136) / far.d * 108, 136 + (far.y - 136) / far.d * 108, 13, far.hot); if (G.race) G.race.opp.forEach(o => { const [x, y] = at(o); spotDot(g, x, y, 9); }); arrow(g, cx, cy, 19, p.h + rot);
+    if (!fadeG) { fadeG = g.createRadialGradient(O, O, 70, O, O, 132); fadeG.addColorStop(0, '#000'); fadeG.addColorStop(1, 'rgba(0,0,0,0)'); } g.globalCompositeOperation = 'destination-in'; g.fillStyle = fadeG; g.fillRect(0, 0, 304, 304); g.globalCompositeOperation = 'source-over'; // streets fade out towards the rim
+    // every place is a dot: on the rim in its direction from the car, and inside the map once it is in view
+    const pin = (q, r, hot) => { const [x, y] = at(q), dx = x - cx, dy = y - cy, a = dx * dx + dy * dy || 1, b = dy * (cy - O), t = Math.min(1, (-b + Math.sqrt(b * b - a * ((cy - O) ** 2 - R * R))) / a); spotDot(g, cx + dx * t, cy + dy * t, r, hot ? OR : '#fff', hot ? '#fff' : '#0a0500'); };
+    if (G.race) G.race.opp.forEach(o => { const [x, y] = at(o); if (Math.hypot(x - O, y - O) < R) spotDot(g, x, y, 9); });
+    const goal = M ? M.target || (M.sig > 0 ? null : M.zone) : G.waypoint; for (const m of markers()) if (m.k !== 'goal' && !(goal && dist(m, goal) < 2)) pin(m, 8); if (goal) pin(goal, 10, 1);
+    arrow(g, cx, cy, 19, p.h + rot);
   }
   // the free part of the screen beside (or above) the menu column, in CSS pixels
   const area = () => { const w = innerWidth, h = innerHeight; return w < h ? { x: 0, y: 0, w, h: h * .46, l: 0 } : { x: unit * 31, y: 0, w: w - unit * 31, h, l: unit * 31 }; };
@@ -68,14 +73,12 @@ const UI = (() => {
     update() {
       if ($('hud').hidden || !G.p || !G.S) return; const S = G.S, p = G.p, M = G.mission, R = G.race; mini(); put('cash', money(S.money)); put('clock', DAY.text(S.time) + ', ' + WX.name(S.time).toLowerCase());
       const v = Math.round(speed(p) * 4); put('kmh', v); $('speed').querySelector('.r1').style.strokeDasharray = Math.min(100, v / 2.2) + ' 200'; const c = $('cond'); c.firstElementChild.style.width = p.cond + '%'; c.classList.toggle('low', p.cond < 35);
-      let a = '', b = '', sig = ''; if (R) { a = R.D.name + ', ' + R.pos + ' of ' + (R.opp.length + 1); b = Math.max(0, Math.round((R.P.len - p.prog) / 10) * 10) + ' m left' + (R.t > 0 ? ', ' + fmt(R.t) : ''); } else if (M) { a = M.title; b = M.time !== undefined ? (M.time > 0 ? Math.ceil(M.time) + ' s left, ' : 'Late, ') + Math.round(p.cond) + '% intact' : M.sub; if (M.type === 'locate') { sig = [1, 2, 3, 4, 5].map(i => `<i class="${i <= M.sig ? 'on' : ''}" style="height:${i * 20}%"></i>`).join(''); b = M.sig ? 'Signal found. Follow the bars.' : M.sub; } }
+      let a = '', b = '', sig = ''; if (R) { a = R.D.name + ', ' + R.pos + ' of ' + (R.opp.length + 1); b = Math.max(0, Math.round((R.P.len - p.prog) / 10) * 10) + ' m left' + (R.t > 0 ? ', ' + fmt(R.t) : ''); } else if (M) { a = M.title; b = M.time !== undefined ? (M.time > 0 ? Math.ceil(M.time) + ' s left, ' : 'Late, ') + Math.round(p.cond) + '% intact' : M.sub; if (M.type === 'locate') { sig = [1, 2, 3, 4, 5].map(i => `<i class="${i <= M.sig ? 'on' : ''}" style="height:${i * 20}%"></i>`).join(''); b = M.sig ? 'Signal found. Follow the bars.' : M.sub; } } else if (G.waypoint && G.route) { a = G.waypoint.name || 'Your route'; b = away() + ' away'; }
       put('taskT', a); put('taskS', b); if (was.bars !== sig) $('bars').innerHTML = was.bars = sig; $('task').classList.toggle('off', !a);
       const x = context(); $('ctx').hidden = !x; $('street').hidden = !!R; if (x) { put('ctx', x.t); ctxF = x.f; }
     },
-    // called every frame: the label at the next turn, and the notes around the car in the garage
+    // called every frame: the notes around the car in the garage
     frame(vp) {
-      const t = G.turn, e = $('turn'), q = G.mode === 'drive' && t && dist(t, G.p) > 9 && GFX.project(vp, t.x, .3, t.z), ok = q && q[1] > unit * 7 && q[1] < innerHeight * .62 && q[0] > unit * 6 && q[0] < innerWidth - unit * 6; e.classList.toggle('off', !ok);
-      if (ok) { const l = q[0] > innerWidth * .56; if (was.side !== l) e.classList.toggle('l', was.side = l); if (was.turn !== t.t) e.lastElementChild.textContent = was.turn = t.t; e.style.transform = `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`; }
       if (!G.show || !(G.show.n-- > 0) || !$('lines')) return; let h = ''; const top = unit * (innerWidth < innerHeight ? 7 : 1);
       document.querySelectorAll('.call').forEach(c => { // each note hangs from its own part of the car
         const k = c.dataset.part, [x, y, z] = PARTS[k], a = .22, m = CARS.SC, r = GFX.project(vp, (x * Math.cos(a) - z * Math.sin(a)) * m, y * m, (x * Math.sin(a) + z * Math.cos(a)) * m); if (!r) return; const w = c.offsetWidth, A = area(), roof = k === 'roof';
@@ -124,23 +127,23 @@ const UI = (() => {
       on('x', close); on('go', () => { park(); begin(id); });
     },
     pause() {
-      const S = G.S, R = G.race, keep = () => { SND.set(S.sound, S.music); G.save(); api.pause(); }, L = [!R && ['Map', found() + ' found', () => api.map()], (G.mission || R) && [R ? 'Leave race' : 'Drop this job', '', () => { close(); if (R) endRace(false); else failJob('You dropped it'); }], ['Sound', S.sound ? 'On' : 'Off', () => { S.sound = !S.sound; keep(); }], ['Music', S.music ? 'On' : 'Off', () => { S.music = !S.music; keep(); }], ['Graphics', AUTO.mode[0].toUpperCase() + AUTO.mode.slice(1), () => { const m = ['auto', 'low', 'medium', 'high']; AUTO.set(m[(m.indexOf(AUTO.mode) + 1) % 4]); keep(); }], ['Title screen', '', () => { park(); G.save(); G.race = null; G.mission = null; G.bars = []; G.wrecks = []; G.route = G.turn = null; api.count(''); api.title(); }]].filter(Boolean);
-      open(purse() + side('<small>Newhall</small>', 'Paused', '', `<div class="list">${L.map((l, i) => ln(l[0], l[1], 0, i)).join('')}</div>`, btn('r', 'Keep driving')) + `<p class="note">${AUTO.avg ? Math.round(1 / AUTO.avg) + ' frames per second, ' : ''}graphics ${['low', 'medium', 'high'][GFX.getTier()]} ${Math.round(GFX.getQuality() * 100)}%, version 0.7</p>`, ''); on('r', close); lines(i => L[i][2]());
+      const S = G.S, R = G.race, keep = () => { SND.set(S.sound, S.music); G.save(); api.pause(); }, L = [!R && ['Map', found() + ' found', () => api.map()], (G.mission || R) && [R ? 'Leave race' : 'Drop this job', '', () => { close(); if (R) endRace(false); else failJob('You dropped it'); }], ['Sound', S.sound ? 'On' : 'Off', () => { S.sound = !S.sound; keep(); }], ['Music', S.music ? 'On' : 'Off', () => { S.music = !S.music; keep(); }], ['Graphics', AUTO.mode[0].toUpperCase() + AUTO.mode.slice(1), () => { const m = ['auto', 'low', 'medium', 'high']; AUTO.set(m[(m.indexOf(AUTO.mode) + 1) % 4]); keep(); }], ['Title screen', '', () => { park(); G.save(); G.race = null; G.mission = null; G.bars = []; G.wrecks = []; G.route = G.lane = null; api.count(''); api.title(); }]].filter(Boolean);
+      open(purse() + side('<small>Newhall</small>', 'Paused', '', `<div class="list">${L.map((l, i) => ln(l[0], l[1], 0, i)).join('')}</div>`, btn('r', 'Keep driving')) + `<p class="note">${AUTO.avg ? Math.round(1 / AUTO.avg) + ' frames per second, ' : ''}graphics ${['low', 'medium', 'high'][GFX.getTier()]} ${Math.round(GFX.getQuality() * 100)}%, version 0.8</p>`, ''); on('r', close); lines(i => L[i][2]());
     },
     map() {
       const S = G.S, M = G.mission, L = M ? [] : ['r1', 'r2', 'r3', 'r4', 'pink', 'garage', 'home'].map(k => markers().find(m => m.k === k)), prize = m => ({ garage: 'Jobs, cars', home: 'Rest, paint' })[m.k] || money(RACES[m.k].prize); let v;
-      const sel = () => L.findIndex(m => G.waypoint && dist(m, G.waypoint) < 2), km = () => { const d = G.route ? MAP.length(G.route) : 0; return d < 995 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1) + ' km'; };
+      const sel = () => L.findIndex(m => G.waypoint && dist(m, G.waypoint) < 2);
       const set = t => { G.waypoint = t; G.route = t ? W.gps(G.p.x, G.p.z, t.x, t.z) : null; SND.fx('click'); show(); };
       const show = () => {
         const i = sel(), w = G.waypoint, name = M ? M.title : i >= 0 ? L[i].label : w ? w.name || W.nearestEdge(w.x, w.z).e.name : 'Newhall';
-        open('<canvas id="map"></canvas>' + purse() + side(`<small>${M || w ? 'Route' : 'Map'}</small>`, name, M ? esc(M.sub) + (G.route ? ' ' + km() + ' away.' : '') : w ? km() + ' away' : `${found()} discovered`, `<div class="list">${L.map((m, k) => ln(m.label, prize(m), k === i, k)).join('')}</div>`, M ? btn('x', 'Close') : w ? btn('x', 'Drive there') + btn('clr', 'Clear', 1) : btn('x', 'Close', 1)), 'map');
+        open('<canvas id="map"></canvas>' + purse() + side(`<small>${M || w ? 'Route' : 'Map'}</small>`, name, M ? esc(M.sub) + (G.route ? ' ' + away() + ' away.' : '') : w ? away() + ' away' : `${found()} discovered`, `<div class="list">${L.map((m, k) => ln(m.label, prize(m), k === i, k)).join('')}</div>`, M ? btn('x', 'Close') : w ? btn('x', 'Drive there') + btn('clr', 'Clear', 1) : btn('x', 'Close', 1)), 'map');
         redraw = () => {
           v = plan($('map'), [20, 40, 2700, 2360], { route: G.route }); const { g, T } = v, u = unit; g.font = `500 ${u * 1.9}px "Instrument Sans",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(255,255,255,.34)'; for (const [t, x, z] of [['City', 2110, 1120], ['Port', 1690, 2110], ['Residential', 960, 1640], ['Upstate', 1000, 700]]) g.fillText(t, ...T({ x, z }));
           if (M && M.zone) { const q = T(M.zone); g.fillStyle = 'rgba(255,106,43,.4)'; g.beginPath(); g.arc(q[0], q[1], M.zone.r * v.s, 0, 7); g.fill(); }
           const used = []; for (const m of M ? markers() : L) { const q = T(m), hot = m.k === 'goal' || dist(m, G.waypoint || { x: -9, z: -9 }) < 2; hexa(g, ...q, u * (hot ? 1.15 : .95), hot); if (!m.label) continue; g.font = `${hot ? 600 : 500} ${u * 1.4}px "Instrument Sans",sans-serif`; const wd = g.measureText(m.label).width, R = q[0] + u * 1.7, l = R + wd > innerWidth - u * 2 || used.some(b => Math.abs(b[1] - q[1]) < u * 2 && b[0] > q[0] && b[0] - q[0] < wd + u * 3); g.textAlign = l ? 'right' : 'left'; const x = l ? q[0] - u * 1.7 : R; if (hot) { g.fillStyle = '#fff'; g.fillRect(l ? x - wd - u * .8 : x - u * .4, q[1] - u * 1.3, wd + u * 1.2, u * 2.6); } g.fillStyle = hot ? '#111315' : '#fff'; g.fillText(m.label, x + (hot && !l ? u * .2 : 0), q[1] + 1); used.push(q); }
           if (!M && G.waypoint && sel() < 0) hexa(g, ...T(G.waypoint), u * 1.15, 1); arrow(g, ...T(G.p), u * 1.3, G.p.h);
-        }; redraw(); on('x', close); on('clr', () => set(null)); lines(k => set({ x: L[k].x, z: L[k].z }));
-        if (!M) $('map').onclick = e => { const q = v.inv(e.clientX, e.clientY), m = L.filter(m => dist(m, q) < unit * 2.6 / v.s).sort((a, b) => dist(a, q) - dist(b, q))[0], n = W.nearestEdge(q.x, q.z); set(m ? { x: m.x, z: m.z } : { x: n.x, z: n.z }); };
+        }; redraw(); on('x', close); on('clr', () => set(null)); lines(k => set({ x: L[k].x, z: L[k].z, name: L[k].label }));
+        if (!M) $('map').onclick = e => { const q = v.inv(e.clientX, e.clientY), m = L.filter(m => dist(m, q) < unit * 2.6 / v.s).sort((a, b) => dist(a, q) - dist(b, q))[0], n = W.nearestEdge(q.x, q.z); set(m ? { x: m.x, z: m.z, name: m.label } : { x: n.x, z: n.z, name: n.e.name }); };
       }; show();
     },
     bolts(done) {

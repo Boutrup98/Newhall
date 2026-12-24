@@ -3,7 +3,7 @@
 const $ = i => document.getElementById(i), clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }, dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), money = n => '$' + Math.round(n).toLocaleString('en-US');
 const KEY = 'newhall.save.2', MAPV = 3, STAKE = 300;
 const G = {
-  S: null, mode: 'title', t: 0, cam: { h: 0, x: 0, z: 0, k: 1 }, inp: { steer: 0, gas: 0, brake: 0, hand: 0 }, p: null, traffic: [], puffs: [], skids: [], mission: null, race: null, bars: [], flying: [], waypoint: null, route: null, turn: null, show: null, routeT: 0, shake: 0, wrecks: [],
+  S: null, mode: 'title', t: 0, cam: { h: 0, x: 0, z: 0, k: 1 }, inp: { steer: 0, gas: 0, brake: 0, hand: 0 }, p: null, traffic: [], puffs: [], skids: [], mission: null, race: null, bars: [], flying: [], waypoint: null, route: null, lane: null, past: [], show: null, routeT: 0, shake: 0, wrecks: [],
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.S)); } catch (e) {} },
   load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } },
   fresh() { return { v: MAPV, time: 18, wx: WX.fresh(), money: 500, jobs: 0, cars: [{ k: 'pomelo', paint: 5, cond: 100 }], cur: 0, cap: 5, edges: [], ramps: [], done: {}, sound: true, music: true }; }
@@ -164,7 +164,7 @@ function discover() {
   const ar = { city: 'City', port: 'Port', res: 'Residential', farm: 'Upstate' }[MAP.zoneAt(p.x, p.z)]; if (ar && ar !== area) { if (area && G.mode === 'drive') { if (++areaN > 45) { area = ar; areaN = 0; UI.toast(ar); } } else area = ar; } else areaN = 0;
   if (p.landed) { const t = p.landed; p.landed = 0; const r = W.ramps.find(r => dist(r, p) < 60); if (r && t > .5 && !S.ramps.includes(r.id)) { S.ramps.push(r.id); S.money += 150; SND.fx('cash'); UI.toast(r.name, 'Jump ' + S.ramps.length + ' of ' + W.ramps.length + ', bonus ' + money(150)); G.save(); } }
 }
-function toWorld(x, z, h) { G.p = ownCar(x, z, h); G.mode = 'drive'; G.race = null; G.mission = null; G.wrecks = []; G.bars = []; G.traffic.forEach(t => spawnTraffic(t)); snapCam(); G.route = G.turn = null; UI.hud(true); }
+function toWorld(x, z, h) { G.p = ownCar(x, z, h); G.mode = 'drive'; G.race = null; G.mission = null; G.wrecks = []; G.bars = []; G.traffic.forEach(t => spawnTraffic(t)); snapCam(); G.route = G.lane = null; G.past = []; UI.hud(true); }
 function start() { const h = W.loc.home; toWorld(h.x - Math.cos(h.h) * 14, h.z - Math.sin(h.h) * 14, h.h); }
 function newGame() { G.S = G.fresh(); start(); G.save(); UI.help(); }
 function resume() { const S = G.S = G.load(); if (S.time === undefined) S.time = 18; if ((S.v || 0) < MAPV) { S.v = MAPV; S.edges = []; S.ramps = []; S.done = {}; } SND.set(S.sound, S.music); start(); G.save(); }
@@ -178,20 +178,29 @@ function view(dt) {
 }
 const flatQ = (a, x, y, z, h, l, w, col, mat, al, ch) => { const c = Math.cos(h), s = Math.sin(h), P = (u, v) => [x + c * u - s * v, y, z + s * u + c * v], q = ch ? [P(-l, -w), P(0, -w * .0), P(-l, w), P(-l * 1.6, 0)] : [P(-l, w), P(l, w), P(l, -w), P(-l, -w)], U = [[-1, -1], [1, -1], [1, 1], [-1, 1]], C = GFX.hex(col); for (const i of [0, 1, 2, 0, 2, 3]) a.push(...q[i], 0, 1, 0, ...C, mat, ...U[i], al, 0); };
 let dynB, skidB, skidDirty = true, lampNear = [], lampN = 0, showroom = null, ahead = 0; const rgb = CARS.paints.map(h => GFX && GFX.hex(h));
-// The route: one glowing line on the road, in your lane, with a dark edge so it shows on any surface
-function ahead10(R, off, from, to, st) { // evenly spaced points along R from just ahead of the car
-  const p = G.p; let bi = 1, bd = 1e9, bt = 0; for (let i = 1; i < R.length && i < 60; i++) { const a = R[i - 1], b = R[i], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1, t = clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / l2, 0, 1), d = Math.hypot(a.x + dx * t - p.x, a.z + dz * t - p.z); if (d < bd - .01) bd = d, bi = i, bt = t; }
-  const O = []; let s = -bt * dist(R[bi - 1], R[bi]), nx = from; for (let i = bi; i < R.length && nx < to; i++) { const a = R[i - 1], b = R[i], l = dist(a, b); while (nx <= s + l && nx < to) { const t = l ? (nx - s) / l : 0; O.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }); nx += st; } s += l; }
-  O.forEach((q, i) => { const a = O[Math.max(0, i - 2)], b = O[Math.min(O.length - 1, i + 2)]; q.h = Math.atan2(b.z - a.z, b.x - a.x); }); return O.map(q => ({ x: q.x - Math.sin(q.h) * off, z: q.z + Math.cos(q.h) * off, h: q.h }));
+// The route: orange arrows on the road, in your lane, with a dark edge so they show on any surface
+// Your lane along the route as points one metre apart. Corners are rounded, and r counts the metres left to the goal so nothing slides on the road.
+function lanePath(past, R, off) {
+  const A = [...past, ...R], O = []; let L = 0; for (let i = 1; i < A.length; i++) L += dist(A[i - 1], A[i]); let s = 0, nx = L % 1; const total = L;
+  for (let i = 1; i < A.length && O.length < 190; i++) { const a = A[i - 1], b = A[i], l = dist(a, b); while (nx <= s + l && O.length < 190) { const t = l ? (nx - s) / l : 0; O.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, r: Math.round(total - nx) }); nx++; } s += l; }
+  const soft = (Q, w) => Q.map((q, i) => { const k = Math.min(w, i, Q.length - 1 - i); let x = 0, z = 0; for (let m = i - k; m <= i + k; m++) { x += Q[m].x; z += Q[m].z; } return { x: x / (2 * k + 1), z: z / (2 * k + 1), r: q.r }; }); let P = soft(soft(O, 8), 7);
+  const turn = Q => Q.forEach((q, i) => { const a = Q[Math.max(0, i - 1)], b = Q[Math.min(Q.length - 1, i + 1)]; q.h = Math.atan2(b.z - a.z, b.x - a.x); }); turn(P); P = P.map(q => ({ x: q.x - Math.sin(q.h) * off, z: q.z + Math.cos(q.h) * off, r: q.r })); turn(P); return P;
 }
-function ribbon(a, P, w, C, al, y, e) { const n = P.length; for (let i = 1; i < n; i++) { const p = P[i - 1], q = P[i], k = al * Math.min(1, (n - i) / (n * .35)), v = (o, s) => [o.x - Math.sin(o.h) * w * s, y, o.z + Math.cos(o.h) * w * s], Q = [v(p, 1), v(q, 1), v(q, -1), v(p, -1)]; for (const j of [0, 1, 2, 0, 2, 3]) a.push(...Q[j], 0, 1, 0, ...C, 16, e, 0, k, 0); } }
+function project(R) { // where the car is along R: segment and share of it
+  const p = G.p; let o = { i: 1, t: 0, d: 1e9 }; for (let i = 1; i < R.length && i < 80; i++) { const a = R[i - 1], b = R[i], dx = b.x - a.x, dz = b.z - a.z, t = clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1), d = Math.hypot(a.x + dx * t - p.x, a.z + dz * t - p.z); if (d < o.d - .01) o = { i, t, d }; } return o;
+}
+function driven() { // the last 22 m of route behind the car, so a corner keeps its shape while you are in it
+  if (!G.route || G.route.length < 2) return []; const q = project(G.route), a = G.route[q.i - 1], b = G.route[q.i], B = [...G.past, ...G.route.slice(0, q.i), { x: a.x + (b.x - a.x) * q.t, z: a.z + (b.z - a.z) * q.t }]; let l = 0, i = B.length - 1; while (i > 0 && l < 22) { l += dist(B[i], B[i - 1]); i--; } return B.slice(i);
+}
+function chevron(a, q, k, C, al, y, e) { // an open arrowhead: two arms that meet at the tip
+  const c = Math.cos(q.h), n = Math.sin(q.h), P = (u, v) => [q.x + c * u - n * v, y, q.z + n * u + c * v], w = 1.05 + k * .8, t = .95 + k, b = -.35 - k * .2, th = .85 + k * 1.7;
+  for (const g of [1, -1]) { const Q = g > 0 ? [P(b, w), P(t, 0), P(t - th, 0), P(b - th, w)] : [P(b - th, -w), P(t - th, 0), P(t, 0), P(b, -w)]; for (const j of [0, 1, 2, 0, 2, 3]) a.push(...Q[j], 0, 1, 0, ...C, 16, e, 0, al, 0); }
+}
 function guide(a) {
-  let P; if (G.race) { const R = G.race, e = Math.min(R.P.len, G.p.prog + 95); P = []; for (let s = G.p.prog + 5; s < e; s += 3) P.push(W.pathAt(R.P, s)); } else if (G.route && G.route.length > 1) P = ahead10(G.route, 2.3, 5, 95, 3); if (!P || P.length < 2) return;
-  const e = .9 / (G.style ? G.style.expo : 1); ribbon(a, P, .7, [0, 0, 0], .6, .26, 1); ribbon(a, P, .3, [1, .14, .02], 1, .29, e);
+  const P = [], GAP = 6; if (G.race) { const R = G.race, e = Math.min(R.P.len, G.p.prog + 95); for (let s = Math.ceil((G.p.prog + 6) / GAP) * GAP; s < e; s += GAP) { const q = W.pathAt(R.P, s), b = W.pathAt(R.P, Math.max(0, s - 1.5)), c = W.pathAt(R.P, Math.min(R.P.len, s + 1.5)); P.push({ x: q.x, z: q.z, h: Math.atan2(c.z - b.z, c.x - b.x) }); } }
+  else if (G.lane) { const L = G.lane; let k = 0, d = 1e9; for (let i = 0; i < L.length && i < 80; i++) { const e = dist(L[i], G.p); if (e < d) d = e, k = i; } for (let i = k + 6; i < L.length && i < k + 95; i++) if (L[i].r % GAP === 0) P.push(L[i]); } if (!P.length) return;
+  const e = .9 / (G.style ? G.style.expo : 1), n = P.length; for (const dark of [1, 0]) P.forEach((q, i) => chevron(a, q, dark ? .16 : 0, dark ? [0, 0, 0] : [1, .14, .02], Math.min(1, (n - i) / (n * .5)) * (dark ? .55 : 1), dark ? .26 : .29, dark ? 1 : e));
 }
-const nextTurn = () => { // the first real corner on the route, and the street it leads to
-  if (!G.route || G.route.length < 2) return null; const P = ahead10(G.route, 2.3, 5, 130, 2.5); for (let i = 3; i < P.length - 6; i++) if (Math.abs(wrap(P[i + 3].h - P[i - 3].h)) > .75) { let b = i, m = 0; for (let k = i; k < Math.min(i + 7, P.length - 6); k++) { const d = Math.abs(wrap(P[k + 1].h - P[k - 1].h)); if (d > m) m = d, b = k; } const d = wrap(P[Math.min(P.length - 1, b + 5)].h - P[Math.max(0, b - 5)].h); if (Math.abs(d) < .6) continue; const e = P[Math.min(P.length - 1, b + 6)], n = W.nearestEdge(e.x, e.z).e.name; return { x: P[b].x, z: P[b].z, t: (d > 0 ? 'Right' : 'Left') + (n === street ? ', stay on ' : ' on ') + n }; } return null;
-};
 // The car on its own, for the garage and home screens
 function drawShow() {
   const w = innerWidth, h = innerHeight, as = w / h, por = as < 1, t = Math.max(.275, .43 / as), S = DAY.style(12); S.shadow = false; S.wet = 0; S.rain = 0; S.bloom = .08; S.fogC = [.03, .03, .035]; S.fogD = 9e9; GFX.setStyle(S);
@@ -231,7 +240,7 @@ function tick(dt) {
   if (p.cond < 40 && Math.random() < .12) puff(p.x + Math.cos(p.h) * 1.8, 1.2, p.z + Math.sin(p.h) * 1.8, 0x5a4a72, .9, 1);
   if (R) stepRace(dt); else { G.traffic.forEach(t => { stepTraffic(t, dt); if (t.live && Math.abs(t.x - p.x) < 7 && Math.abs(t.z - p.z) < 7) carCar(p, t); }); stepMission(dt); if (G.mode === 'drive') discover(); }
 }
-function gpsTick() { if (G.mode !== 'drive') return; const M = G.mission; let t = M ? M.target || (M.zone && !(M.sig > 0) ? M.zone : null) : G.waypoint; if (!M && G.waypoint && dist(G.p, G.waypoint) < 14) G.waypoint = t = null; G.route = t ? W.gps(G.p.x, G.p.z, t.x, t.z, G.p.h) : null; if (G.route && G.route.length > 1) { const n = W.nearestEdge(G.p.x, G.p.z); if (n.d < n.e.w + 3) G.route[0] = { x: n.x, z: n.z }; } G.turn = nextTurn(); }
+function gpsTick() { if (G.mode !== 'drive') return; const past = driven(); const M = G.mission; let t = M ? M.target || (M.zone && !(M.sig > 0) ? M.zone : null) : G.waypoint; if (!M && G.waypoint && dist(G.p, G.waypoint) < 14) G.waypoint = t = null; G.route = t ? W.gps(G.p.x, G.p.z, t.x, t.z, G.p.h) : null; if (G.route && G.route.length > 1) { const n = W.nearestEdge(G.p.x, G.p.z); if (n.d < n.e.w + 3) G.route[0] = { x: n.x, z: n.z }; } G.past = G.route && past.length && dist(past[past.length - 1], G.route[0]) < 5 ? past : []; G.lane = G.route && G.route.length > 1 ? lanePath(G.past, G.route, 2.3) : null; }
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000 || 0); last = now; UI.pad(); acc += dt; let n = 0; while (acc >= 1 / 60 && n++ < 6) { tick(1 / 60); acc -= 1 / 60; } if (n >= 6) acc = 0; ahead = (G.mode === 'drive' || G.mode === 'race') && !(G.race && G.race.t < 0) ? acc : 0;
   if (now - G.routeT > 400) { G.routeT = now; gpsTick(); } draw(dt); if (now - hudT > 66) { hudT = now; UI.update(); }
