@@ -3,7 +3,7 @@
 const $ = i => document.getElementById(i), clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }, dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), money = n => '$' + Math.round(n).toLocaleString('en-US');
 const KEY = 'newhall.save.2', MAPV = 3, STAKE = 300;
 const G = {
-  S: null, mode: 'title', t: 0, cam: { h: 0, x: 0, z: 0, k: 1 }, inp: { steer: 0, gas: 0, brake: 0, hand: 0 }, p: null, traffic: [], puffs: [], skids: [], mission: null, race: null, bars: [], flying: [], waypoint: null, route: null, lane: null, past: [], show: null, routeT: 0, shake: 0, wrecks: [],
+  S: null, mode: 'title', t: 0, cam: { h: 0, x: 0, z: 0, k: 1 }, inp: { steer: 0, gas: 0, brake: 0, hand: 0 }, p: null, traffic: [], puffs: [], skids: [], mission: null, race: null, bars: [], flying: [], waypoint: null, route: null, lane: null, past: [], show: null, flat: false, routeT: 0, shake: 0, wrecks: [],
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.S)); } catch (e) {} },
   load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } },
   fresh() { return { v: MAPV, time: 18, wx: WX.fresh(), money: 500, jobs: 0, cars: [{ k: 'pomelo', paint: 5, cond: 100 }], cur: 0, cap: 5, edges: [], ramps: [], done: {}, sound: true, music: true }; }
@@ -208,6 +208,7 @@ function drawShow() {
   G.view = { eye: sh(E), at: sh(A), fov: 2 * Math.atan(t), time: 0, ground: [], walls: [], mirror: [], glows: [], glowItems: [], items: [{ buf: CARS.buf[c.body], m: GFX.model(0, 0, 0, .22, 0, 0, CARS.SC), tint: rgb[G.show.paint] }], cut: 1 }; GFX.render(G.view); UI.frame(G.view.vp);
 }
 function draw(dt) {
+  if (G.flat) return; // a full page map covers the world
   if (G.show) return drawShow();
   const v = view(dt), items = [], gl = [], blobs = [], cx = v.at[0], cz = v.at[2], C = (c0, sh) => { const live = !c0.wreck && ahead > 0, c = live ? { x: c0.x + (c0.vx || 0) * ahead, z: c0.z + (c0.vz || 0) * ahead, y: c0.y, h: c0.h + (c0.w || 0) * ahead, pitch: c0.pitch, roll: c0.roll, lean: c0.lean, s: c0.s, paint: c0.paint, wreck: c0.wreck } : c0; const m = GFX.model(c.x, c.y + (c.roll ? 1.0 * (1 - Math.cos(c.roll)) : 0) + .01, c.z, c.h, c.pitch, c.roll + c.lean, CARS.SC); const lod = c0 !== G.p && Math.hypot(c.x - cx, c.z - cz) > 30 ? '-lo' : ''; if (c.y < 2.5) blobs.push({ buf: CARS.props.blob, m: GFX.model(c.x, c.y, c.z, c.h) }); items.push({ mirror: Math.abs(c.x - cx) + Math.abs(c.z - cz) < 60, lo: CARS.buf[c.s.body + '-lo'], buf: CARS.buf[c.s.body + lod], m, tint: rgb[c.paint] }); if (!c.wreck && !c.roll) gl.push({ buf: CARS.props.cone, m: GFX.model(c.x, 0, c.z, c.h) }); };
   const near = (o, r) => Math.abs(o.x - cx) < r && Math.abs(o.z - cz) < r, far = G.mode === 'title' ? 180 : 95;
