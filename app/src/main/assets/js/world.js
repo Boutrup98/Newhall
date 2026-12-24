@@ -7,7 +7,7 @@ const W = (() => {
   const vNames = ['Tannery St', 'Quill St', 'Mercer Ave', 'Lantern St', 'Foundry St', 'Ferry Ave', 'Copper St', 'Eastwall Rd'];
   const hNames = ['North Quay', 'Brick Lane', 'Market St', 'Saddler St', 'Canal St', 'Tollgate Rd', 'Riverside Dr'];
   const merges = [[2, 1, 'h', 'park'], [5, 3, 'v', 'meet'], [0, 3, 'h', 'yard'], [3, 5, 'h', 'build'], [6, 1, 'v', 'build']];
-  const special = { '4,2': 'henry', '1,4': 'plaza', '1,1': 'home' };
+  const special = { '4,2': 'garage', '1,4': 'plaza', '1,1': 'home' };
   const N = (i, j) => i + j * 8, nodes = [];
   for (let j = 0; j < 7; j++) for (let i = 0; i < 8; i++) nodes.push({ i, j, x: xs[i], z: zs[j], e: [] });
   const cut = new Set(merges.map(([i, j, d]) => d === 'h' ? `${N(i + 1, j)}-${N(i + 1, j + 1)}` : `${N(i, j + 1)}-${N(i + 1, j + 1)}`));
@@ -24,7 +24,7 @@ const W = (() => {
   const at = (x, z) => { const k = Math.floor(x / CH) + ',' + Math.floor(z / CH); let c = chunks.get(k); if (!c) chunks.set(k, c = { x: (Math.floor(x / CH) + .5) * CH, z: (Math.floor(z / CH) + .5) * CH, s: new GFX.Mesh(), c: new GFX.Mesh(), g: new GFX.Mesh() }); return c; };
 
   // sign atlas --------------------------------------------------------------
-  const signs = ["HENRY'S AUTOS", 'NOODLE KING', 'OLD TOWN GARAGE', 'PAWN & LOAN', 'CLUB VIOLET', 'LUCKY TYRES', 'BRICK LANE BAKERY', "PETE'S PRESTIGE", 'HOTEL ORIEL', 'NEWHALL RADIO', 'TANNERY GYM', 'VINYL VAULT', 'ALL NIGHT LAUNDRY', 'CAFE LANTERN', 'QUAY CINEMA', 'KEBAB PALACE'];
+  const signs = ['CITY MOTORS', 'NOODLE KING', 'OLD TOWN GARAGE', 'PAWN & LOAN', 'CLUB VIOLET', 'LUCKY TYRES', 'BRICK LANE BAKERY', 'PRESTIGE CARS', 'HOTEL ORIEL', 'NEWHALL RADIO', 'TANNERY GYM', 'VINYL VAULT', 'ALL NIGHT LAUNDRY', 'CAFE LANTERN', 'QUAY CINEMA', 'KEBAB PALACE'];
   const sc = [['#ff9d2e', '#1a0d04'], ['#0c0a14', '#ff4d7a'], ['#0c0a14', '#35e0d6'], ['#f4efe6', '#1a1720'], ['#0c0a14', '#c08cff'], ['#0c0a14', '#ffb347'], ['#d92c4a', '#fff4ec'], ['#12305c', '#e8f0ff']];
   function atlas() {
     const c = document.createElement('canvas'); c.width = c.height = 2048; const g = c.getContext('2d'); g.scale(2, 2);
@@ -102,15 +102,15 @@ const W = (() => {
       const o = []; split(A, B, C, D, o, 0);
       o.forEach((r, i) => building(...r, rr(9, 22) + (R() < .1 ? 14 : 0), { faces: edgeFaces(r) }));
       const al = alleys[alleys.length - 1]; if (R() < .7) knock.push({ t: 'crate', x: al.x + 2, z: al.z + 3, h: .3 }, { t: 'bin', x: al.x - 2.4, z: al.z - 4, h: 0 });
-      if (type === 'home') loc.home = { x: cx, z: d + 4, name: "Kit's place" };
+      if (type === 'home') loc.home = { x: cx, z: d + 4 };
     } else if (type === 'park') {
       m.flat(A - 2, B + 2, cz - 3, cz + 3, .19, 0xc9a98a); m.flat(cx - 3, cx + 3, C - 2, D + 2, .19, 0xc9a98a);
       m.box(cx, .16, cz, 14, .5, 14, 0xb3a5c9, 0, 0x2f8fb0, 7); solid(cx - 7, cx + 7, cz - 7, cz + 7, 1);
       m.box(cx, .6, cz, 2, 3, 2, 0xd9b48a); m.box(cx, 3.6, cz, 1, 2, 1, 0xffc531, 2); at(cx, cz).g.glow(cx, .7, cz, 12, 12, [1, .7, .4], .5);
       for (let i = 0; i < 46; i++) { const x = rr(A, B), z = rr(C, D); if (Math.abs(z - cz) < 6 || Math.abs(x - cx) < 6 || (Math.abs(x - cx) < 10 && Math.abs(z - cz) < 10)) continue; tree(x, z, rr(.9, 1.5)); }
       ramp(cx - 45, cz, 0, 8, 5, 2.1, 'Fountain Flyer'); alleys.push({ x: A + 8, z: C + 6, h: .6 });
-    } else if (type === 'henry') {
-      m.flat(A - 1, B + 1, C - 1, D + 1, .18, 0x57486e); loc.henry = { x: cx + 6, z: cz + 12, name: "Henry's Autos" };
+    } else if (type === 'garage') {
+      m.flat(A - 1, B + 1, C - 1, D + 1, .18, 0x57486e); loc.garage = { x: cx + 6, z: cz + 12, name: 'the garage' };
       building(A, A + 24, C, D - 22, 8, { faces: [[1, 0], [0, 1]], sign: 0, col: 0xd9a441 });
       const mm = at(cx, cz).c; mm.box(B - 5, 0, C + 3, .8, 9, .8, 0x2a1a3a); mm.box(B - 5, 8, C + 3, 14, 3, 1, 0x2a1a3a); sign(mm, 0, B - 5, 8.3, C + 3.6, 13.4, 2.4, 0, 1); solid(B - 5.4, B - 4.6, C + 2.6, C + 3.4);
       for (let i = 0; i < 4; i++) { const x = A + 33 + i * 9, z = C + 9; display.push({ x, z, h: Math.PI / 2, k: i }); solid(x - 1.3, x + 1.3, z - 2.7, z + 2.7); }
@@ -180,7 +180,7 @@ const W = (() => {
     const pts = [{ x: list[0].x, z: list[0].z }]; const corners = [];
     for (let k = 1; k < list.length - 1; k++) { const a = list[k - 1], b = list[k], c = list[k + 1], u = [Math.sign(b.x - a.x), Math.sign(b.z - a.z)], v = [Math.sign(c.x - b.x), Math.sign(c.z - b.z)]; if (u[0] === v[0] && u[1] === v[1]) { continue; } const r = 11, p = [b.x - u[0] * r, b.z - u[1] * r], q = [b.x + v[0] * r, b.z + v[1] * r]; for (let t = 0; t <= 1; t += .25) pts.push({ x: (1 - t) ** 2 * p[0] + 2 * t * (1 - t) * b.x + t * t * q[0], z: (1 - t) ** 2 * p[1] + 2 * t * (1 - t) * b.z + t * t * q[1], c: t === .5 }); corners.push(b); }
     const l = list[list.length - 1]; pts.push({ x: l.x, z: l.z }); let s = 0; pts.forEach((p, i) => { if (i) s += Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z); p.s = s; });
-    // junctions the crew blocks: node edges the path does not use
+    // junctions closed for a race: node edges the path does not use
     const used = new Set(), nd = new Set(); for (let k = 1; k < list.length; k++) { let a = list[k - 1]; const b = list[k], dx = Math.sign(b.x - a.x), dz = Math.sign(b.z - a.z); nd.add(a); while (a !== b) { const nx = nodes[N(a.i + dx, a.j + dz)]; used.add(N(a.i, a.j) + '-' + N(nx.i, nx.j)); used.add(N(nx.i, nx.j) + '-' + N(a.i, a.j)); a = nx; nd.add(a); } }
     const bars = []; for (const n of nd) for (const [o] of n.e) { const q = nodes[o], id = N(n.i, n.j) + '-' + o; if (used.has(id)) continue; const dx = Math.sign(q.x - n.x), dz = Math.sign(q.z - n.z), x = n.x + dx * 13, z = n.z + dz * 13; bars.push({ x, z, x0: x - (dx ? .6 : 8), x1: x + (dx ? .6 : 8), z0: z - (dz ? .6 : 8), z1: z + (dz ? .6 : 8), v: !!dx, h: 1.4 }); }
     return { pts, len: s, corners, bars, start: list[0], end: l };
