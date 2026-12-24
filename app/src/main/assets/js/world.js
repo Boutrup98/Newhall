@@ -6,8 +6,8 @@ const W = (() => {
   const rr = (a, b) => a + R() * (b - a), pick = a => a[Math.floor(R() * a.length)], M = MAP, hyp = Math.hypot;
 
   // Solids: rotated boxes in a spatial hash -------------------------------------
-  const CELL = 30, grid = new Map(), gk = (a, b) => a * 512 + b, none = [];
-  function solid(x, z, hx, hz, a = 0, H = 5) { const s = { x, z, hx, hz, cs: Math.cos(a), sn: Math.sin(a), H }, ex = Math.abs(s.cs) * hx + Math.abs(s.sn) * hz + 1.3, ez = Math.abs(s.sn) * hx + Math.abs(s.cs) * hz + 1.3; for (let i = Math.floor((x - ex) / CELL); i <= Math.floor((x + ex) / CELL); i++) for (let j = Math.floor((z - ez) / CELL); j <= Math.floor((z + ez) / CELL); j++) { const k = gk(i, j), g = grid.get(k); g ? g.push(s) : grid.set(k, [s]); } return s; }
+  const CELL = 30, grid = new Map(), gk = (a, b) => a * 512 + b, none = [], blocks = [];
+  function solid(x, z, hx, hz, a = 0, H = 5) { const s = { x, z, hx, hz, cs: Math.cos(a), sn: Math.sin(a), H }, ex = Math.abs(s.cs) * hx + Math.abs(s.sn) * hz + 1.3, ez = Math.abs(s.sn) * hx + Math.abs(s.cs) * hz + 1.3; for (let i = Math.floor((x - ex) / CELL); i <= Math.floor((x + ex) / CELL); i++) for (let j = Math.floor((z - ez) / CELL); j <= Math.floor((z + ez) / CELL); j++) { const k = gk(i, j), g = grid.get(k); g ? g.push(s) : grid.set(k, [s]); } if (hx > 3 && hz > 3 && H > 3) blocks.push(s); return s; }
   const near = (x, z) => grid.get(gk(Math.floor(x / CELL), Math.floor(z / CELL))) || none;
 
   // Pieces of the city, built on demand --------------------------------------------
@@ -215,6 +215,6 @@ const W = (() => {
     for (let i = 0; i < 9000 && alleys.length < 64; i++) { const x = rr(420, 2560), z = rr(120, 2040), c = M.clear(x, z), k = M.zoneAt(x, z); if (c < 9 || c > 34 || k === 'green' || alleys.filter(q => q.k === k).length > 15 || alleys.some(q => hyp(q.x - x, q.z - z) < 70)) continue; const n = M.nearest(x, z), a = n.h; if (claim(x, z, 3.4, 3.4, a, 6)) alleys.push({ x, z, h: a, k }); }
   }
   function build() { atlas(); seed = 777; places(); streets(); town(); edgesOfLand(); base(); }
-  const api = { nodes: M.nodes, edges: M.edges, near, solid, build, loc, alleys, ramps, display, ground, knockNear, stream, nearestEdge: (x, z) => M.nearest(x, z), gps: M.gps, path: M.path, pathAt: M.pathAt, edgesNear: M.edgesNear, base: null, live, chunks };
+  const api = { nodes: M.nodes, edges: M.edges, near, solid, blocks, build, loc, alleys, ramps, display, ground, knockNear, stream, nearestEdge: (x, z) => M.nearest(x, z), gps: M.gps, path: M.path, pathAt: M.pathAt, edgesNear: M.edgesNear, base: null, live, chunks };
   return api;
 })();

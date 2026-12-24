@@ -15,6 +15,6 @@ Open-city driving game for Android: explore Newhall (city, port, suburbs and far
 - `js/gl.js` renderer (night lighting, wet roads; `style` holds the mood settings), `js/world.js` streets, buildings and scenery, `js/cars.js` cars and props
 - `js/game.js` driving, traffic, races and jobs. Balance lives in `RACES`, `JOBS` and `CARS.list`.
 - `js/daytime.js` clock and light for each hour, `js/weather.js` sun and rain (how often and how long)
-- `js/ui.js` controls and menus, `js/audio.js` sound
+- `js/ui.js` driving view, maps, garage and menus; `style.css` holds the look (1rem is a tenth of a 96 x 44.4 grid, so it scales with the screen), `js/audio.js` sound
 
-The game has no external libraries and needs no internet connection. The font is Montserrat, under the SIL Open Font License.
+The game has no external libraries and needs no internet connection. Fonts: Instrument Sans (menus and driving view), Sofia Sans Extra Condensed (speed) and Montserrat (shop signs), all under the SIL Open Font License; the licence texts are in `fonts/`.

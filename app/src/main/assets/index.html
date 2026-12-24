@@ -11,14 +11,19 @@
 <canvas id="view"></canvas>
 <p id="load">Building Newhall…</p>
 <div id="hud" hidden>
-  <button id="mapBtn" aria-label="Open map"><canvas id="mini" width="280" height="280"></canvas><span id="street"></span></button>
-  <div id="info"><b id="cash"></b><span id="clock"></span></div>
-  <button id="pauseBtn" aria-label="Pause"><i></i><i></i></button>
-  <div id="task"><b id="taskT"></b><span id="taskS"></span><div id="bars"></div></div>
-  <div id="speed"><b id="kmh">0</b><span>km/h</span><div id="cond"><i></i></div></div>
+  <button id="mapBtn" aria-label="Open map"><canvas id="mini" width="272" height="272"></canvas></button>
+  <span id="street"></span><span id="clock"></span>
+  <b id="cash"></b><button id="pauseBtn" aria-label="Pause"><i><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2h3v14H4zM11 2h3v14h-3z" fill="#fff"/></svg></i></button>
+  <div id="task"><b id="taskT"></b><span><span id="taskS"></span><span id="bars"></span></span></div>
+  <div id="turn"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M8 48L31 15H46" fill="none" stroke="#fff" stroke-width="2"/><path d="M9 39l10 5.500v11L9 61l-10-5.500v-11z" fill="#111315" stroke="#fff" stroke-width="2.500"/></svg><b></b></div>
+  <div id="speed"><svg viewBox="0 0 148 80" aria-hidden="true"><path class="r0" d="M7.700 80.700A67 67 0 0 1 140.300 80.700"/><path class="r1" pathLength="100" d="M7.700 80.700A67 67 0 0 1 140.300 80.700"/></svg><p><b id="kmh">0</b><span>km/h</span></p><div id="cond"><i></i></div></div>
   <button id="ctx" hidden></button>
   <div id="steer" aria-label="Steering"><span id="wheel"><i id="knob"></i></span></div>
-  <div id="pedals"><button id="hand">Drift</button><button id="brake">Brake</button><button id="gas">Gas</button></div>
+  <div id="pedals">
+    <button id="hand" aria-label="Drift"><svg viewBox="0 0 40 40" aria-hidden="true"><g transform="translate(26.500 12.500) rotate(38)" stroke="none"><path d="M-7.200-7h2.500v4.600h-2.500zM4.700-7h2.500v4.600H4.700zM-7.200 3.200h2.500v4.600h-2.500zM4.700 3.200h2.500v4.600H4.700z" fill="#fff"/><rect x="-5.500" y="-10.500" width="11" height="21" rx="3.600" fill="#fff"/><path d="M-3.700-3.800q3.700-1.800 7.400 0L2.900-.6h-5.800zM-2.900 5h5.800l.7 2.300h-7.200z" fill="#26262b"/></g><path d="M14.500 21.500C9.500 25 7 30 7 36.500M22 27.500C18 30 16 33 16 36.500"/></svg></button>
+    <button id="brake" aria-label="Brake"><svg viewBox="-2 -2 40 40" aria-hidden="true"><path d="M18 3v9M11 17.500v7M18 17.500v7M25 17.500v7"/><rect x="3" y="12" width="30" height="18" rx="5"/></svg></button>
+    <button id="gas" aria-label="Gas"><svg viewBox="0 0 36 60" aria-hidden="true"><path d="M11 3h14q4 0 4.400 4l3.600 43q.4 7-6 7H9q-6.400 0-6-7L6.600 7Q7 3 11 3zM12.500 14h11M11.800 24h12.400M11 34h14M10.200 44h15.600"/></svg></button>
+  </div>
 </div>
 <div id="count"></div><div id="burst"></div>
 <div id="toast"><b></b><span></span></div>

@@ -64,6 +64,7 @@ const GFX = (() => {
     vec3 col=vC.rgb*vC.rgb*(vC.rgb*.2+.8); float D=distance(vW,eye);
     #ifdef BLEND
     if(m==6){ float r=length(vU); if(r>1.) discard; float a=pow(1.-r,2.)*vD.x*emis; o=vec4(col*a*.55,0.); return; }
+    if(m==16){ o=vec4(vC.rgb*vU.x,vD.x); return; } // flat colour, vU.x is the brightness
     if(m==9){ float r=length(vU); if(r>1.) discard; if(vC.r>.95&&vC.b<.3){ o=vec4(vec3(6.,2.6,.7)*(1.-r),vD.x); return; } o=vec4(col*(.08+skyC.b*.6)+lampC*.05,vD.x*.4*(1.-r*r)); return; }
     if(m==14){ float r=length(vU); if(r>1.) discard; o=vec4(0.,0.,0.,vD.x*(1.-r*r)); return; }
     o=vec4(col*(.6+emis*.5),vD.x*.8);

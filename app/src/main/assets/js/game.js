@@ -3,7 +3,7 @@
 const $ = i => document.getElementById(i), clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }, dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), money = n => '$' + Math.round(n).toLocaleString('en-US');
 const KEY = 'newhall.save.2', MAPV = 3, STAKE = 300;
 const G = {
-  S: null, mode: 'title', t: 0, cam: { h: 0, x: 0, z: 0, k: 1 }, inp: { steer: 0, gas: 0, brake: 0, hand: 0 }, p: null, traffic: [], puffs: [], skids: [], mission: null, race: null, bars: [], flying: [], waypoint: null, route: null, routeT: 0, shake: 0, wrecks: [],
+  S: null, mode: 'title', t: 0, cam: { h: 0, x: 0, z: 0, k: 1 }, inp: { steer: 0, gas: 0, brake: 0, hand: 0 }, p: null, traffic: [], puffs: [], skids: [], mission: null, race: null, bars: [], flying: [], waypoint: null, route: null, turn: null, show: null, routeT: 0, shake: 0, wrecks: [],
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.S)); } catch (e) {} },
   load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } },
   fresh() { return { v: MAPV, time: 18, wx: WX.fresh(), money: 500, jobs: 0, cars: [{ k: 'pomelo', paint: 5, cond: 100 }], cur: 0, cap: 5, edges: [], ramps: [], done: {}, sound: true, music: true }; }
@@ -164,7 +164,7 @@ function discover() {
   const ar = { city: 'City', port: 'Port', res: 'Residential', farm: 'Upstate' }[MAP.zoneAt(p.x, p.z)]; if (ar && ar !== area) { if (area && G.mode === 'drive') { if (++areaN > 45) { area = ar; areaN = 0; UI.toast(ar); } } else area = ar; } else areaN = 0;
   if (p.landed) { const t = p.landed; p.landed = 0; const r = W.ramps.find(r => dist(r, p) < 60); if (r && t > .5 && !S.ramps.includes(r.id)) { S.ramps.push(r.id); S.money += 150; SND.fx('cash'); UI.toast(r.name, 'Jump ' + S.ramps.length + ' of ' + W.ramps.length + ', bonus ' + money(150)); G.save(); } }
 }
-function toWorld(x, z, h) { G.p = ownCar(x, z, h); G.mode = 'drive'; G.race = null; G.mission = null; G.wrecks = []; G.bars = []; G.traffic.forEach(t => spawnTraffic(t)); snapCam(); UI.hud(true); }
+function toWorld(x, z, h) { G.p = ownCar(x, z, h); G.mode = 'drive'; G.race = null; G.mission = null; G.wrecks = []; G.bars = []; G.traffic.forEach(t => spawnTraffic(t)); snapCam(); G.route = G.turn = null; UI.hud(true); }
 function start() { const h = W.loc.home; toWorld(h.x - Math.cos(h.h) * 14, h.z - Math.sin(h.h) * 14, h.h); }
 function newGame() { G.S = G.fresh(); start(); G.save(); UI.help(); }
 function resume() { const S = G.S = G.load(); if (S.time === undefined) S.time = 18; if ((S.v || 0) < MAPV) { S.v = MAPV; S.edges = []; S.ramps = []; S.done = {}; } SND.set(S.sound, S.music); start(); G.save(); }
@@ -178,7 +178,28 @@ function view(dt) {
 }
 const flatQ = (a, x, y, z, h, l, w, col, mat, al, ch) => { const c = Math.cos(h), s = Math.sin(h), P = (u, v) => [x + c * u - s * v, y, z + s * u + c * v], q = ch ? [P(-l, -w), P(0, -w * .0), P(-l, w), P(-l * 1.6, 0)] : [P(-l, w), P(l, w), P(l, -w), P(-l, -w)], U = [[-1, -1], [1, -1], [1, 1], [-1, 1]], C = GFX.hex(col); for (const i of [0, 1, 2, 0, 2, 3]) a.push(...q[i], 0, 1, 0, ...C, mat, ...U[i], al, 0); };
 let dynB, skidB, skidDirty = true, lampNear = [], lampN = 0, showroom = null, ahead = 0; const rgb = CARS.paints.map(h => GFX && GFX.hex(h));
+// The route: one glowing line on the road, in your lane, with a dark edge so it shows on any surface
+function ahead10(R, off, from, to, st) { // evenly spaced points along R from just ahead of the car
+  const p = G.p; let bi = 1, bd = 1e9, bt = 0; for (let i = 1; i < R.length && i < 60; i++) { const a = R[i - 1], b = R[i], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1, t = clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / l2, 0, 1), d = Math.hypot(a.x + dx * t - p.x, a.z + dz * t - p.z); if (d < bd - .01) bd = d, bi = i, bt = t; }
+  const O = []; let s = -bt * dist(R[bi - 1], R[bi]), nx = from; for (let i = bi; i < R.length && nx < to; i++) { const a = R[i - 1], b = R[i], l = dist(a, b); while (nx <= s + l && nx < to) { const t = l ? (nx - s) / l : 0; O.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }); nx += st; } s += l; }
+  O.forEach((q, i) => { const a = O[Math.max(0, i - 2)], b = O[Math.min(O.length - 1, i + 2)]; q.h = Math.atan2(b.z - a.z, b.x - a.x); }); return O.map(q => ({ x: q.x - Math.sin(q.h) * off, z: q.z + Math.cos(q.h) * off, h: q.h }));
+}
+function ribbon(a, P, w, C, al, y, e) { const n = P.length; for (let i = 1; i < n; i++) { const p = P[i - 1], q = P[i], k = al * Math.min(1, (n - i) / (n * .35)), v = (o, s) => [o.x - Math.sin(o.h) * w * s, y, o.z + Math.cos(o.h) * w * s], Q = [v(p, 1), v(q, 1), v(q, -1), v(p, -1)]; for (const j of [0, 1, 2, 0, 2, 3]) a.push(...Q[j], 0, 1, 0, ...C, 16, e, 0, k, 0); } }
+function guide(a) {
+  let P; if (G.race) { const R = G.race, e = Math.min(R.P.len, G.p.prog + 95); P = []; for (let s = G.p.prog + 5; s < e; s += 3) P.push(W.pathAt(R.P, s)); } else if (G.route && G.route.length > 1) P = ahead10(G.route, 2.3, 5, 95, 3); if (!P || P.length < 2) return;
+  const e = .9 / (G.style ? G.style.expo : 1); ribbon(a, P, .7, [0, 0, 0], .6, .26, 1); ribbon(a, P, .3, [1, .14, .02], 1, .29, e);
+}
+const nextTurn = () => { // the first real corner on the route, and the street it leads to
+  if (!G.route || G.route.length < 2) return null; const P = ahead10(G.route, 2.3, 5, 130, 2.5); for (let i = 3; i < P.length - 6; i++) if (Math.abs(wrap(P[i + 3].h - P[i - 3].h)) > .75) { let b = i, m = 0; for (let k = i; k < Math.min(i + 7, P.length - 6); k++) { const d = Math.abs(wrap(P[k + 1].h - P[k - 1].h)); if (d > m) m = d, b = k; } const d = wrap(P[Math.min(P.length - 1, b + 5)].h - P[Math.max(0, b - 5)].h); if (Math.abs(d) < .6) continue; const e = P[Math.min(P.length - 1, b + 6)], n = W.nearestEdge(e.x, e.z).e.name; return { x: P[b].x, z: P[b].z, t: (d > 0 ? 'Right' : 'Left') + (n === street ? ', stay on ' : ' on ') + n }; } return null;
+};
+// The car on its own, for the garage and home screens
+function drawShow() {
+  const w = innerWidth, h = innerHeight, as = w / h, por = as < 1, t = Math.max(.275, .43 / as), S = DAY.style(12); S.shadow = false; S.wet = 0; S.rain = 0; S.bloom = .08; S.fogC = [.03, .03, .035]; S.fogD = 9e9; GFX.setStyle(S);
+  const E = [5.6, 2.2, 6.4], A = [0, .62, 0], f = [-5.6, -1.58, -6.4], d = Math.hypot(...f), F = f.map(v => v / d), rl = Math.hypot(F[2], F[0]), R = [-F[2] / rl, 0, F[0] / rl], nx = por ? 0 : .31, ny = por ? .4 : .03, dx = nx * t * as * d, dy = ny * t * d, sh = v => [v[0] - R[0] * dx, v[1] - dy, v[2] - R[2] * dx], c = CARS.list[G.show.k];
+  G.view = { eye: sh(E), at: sh(A), fov: 2 * Math.atan(t), time: 0, ground: [], walls: [], mirror: [], glows: [], glowItems: [], items: [{ buf: CARS.buf[c.body], m: GFX.model(0, 0, 0, .22, 0, 0, CARS.SC), tint: rgb[G.show.paint] }], cut: 1 }; GFX.render(G.view); UI.frame(G.view.vp);
+}
 function draw(dt) {
+  if (G.show) return drawShow();
   const v = view(dt), items = [], gl = [], blobs = [], cx = v.at[0], cz = v.at[2], C = (c0, sh) => { const live = !c0.wreck && ahead > 0, c = live ? { x: c0.x + (c0.vx || 0) * ahead, z: c0.z + (c0.vz || 0) * ahead, y: c0.y, h: c0.h + (c0.w || 0) * ahead, pitch: c0.pitch, roll: c0.roll, lean: c0.lean, s: c0.s, paint: c0.paint, wreck: c0.wreck } : c0; const m = GFX.model(c.x, c.y + (c.roll ? 1.0 * (1 - Math.cos(c.roll)) : 0) + .01, c.z, c.h, c.pitch, c.roll + c.lean, CARS.SC); const lod = c0 !== G.p && Math.hypot(c.x - cx, c.z - cz) > 30 ? '-lo' : ''; if (c.y < 2.5) blobs.push({ buf: CARS.props.blob, m: GFX.model(c.x, c.y, c.z, c.h) }); items.push({ mirror: Math.abs(c.x - cx) + Math.abs(c.z - cz) < 60, lo: CARS.buf[c.s.body + '-lo'], buf: CARS.buf[c.s.body + lod], m, tint: rgb[c.paint] }); if (!c.wreck && !c.roll) gl.push({ buf: CARS.props.cone, m: GFX.model(c.x, 0, c.z, c.h) }); };
   const near = (o, r) => Math.abs(o.x - cx) < r && Math.abs(o.z - cz) < r, far = G.mode === 'title' ? 180 : 95;
   for (const k of W.knockNear(cx, cz, 100)) if (!(k.t !== 'lamp' && G.mode === 'title') && near(k, k.t === 'lamp' ? 75 : 55)) items.push({ buf: CARS.props[k.t], m: GFX.model(k.x, k.y || 0, k.z, k.h, k.down ? k.r : 0) });
@@ -190,14 +211,14 @@ function draw(dt) {
     for (const m of markers()) if (near(m, 110)) { gl.push({ buf: CARS.props.disc, m: GFX.model(m.x, 0, m.z, 0, 0, 0, 7 + Math.sin(G.t * 4), 1) }); items.push({ buf: CARS.props.arrow, m: GFX.model(m.x, 6 + Math.sin(G.t * 3) * .6, m.z, G.t * 1.5), noShadow: 1 }); }
     if (G.race) { const e = G.race.P.end, q = W.pathAt(G.race.P, G.race.P.len - 1), gw = (W.nearestEdge(e.x, e.z) || { e: { w: 8 } }).e.w; if (near(e, 120)) items.push({ buf: CARS.props.beam, m: GFX.model(e.x, 0, e.z, q.h, 0, 0, 1, 1, gw / 8), noShadow: 1 }, ...[-gw, gw].map(o => ({ buf: CARS.props.pillar, m: GFX.model(e.x - Math.sin(q.h) * o, 0, e.z + Math.cos(q.h) * o, 0) }))); }
   }
-  const dy = []; if (G.mode === 'race' || G.mode === 'drive') { const pts = G.race ? null : G.route; if (G.race) for (let k = 0; k < 9; k++) { const s = Math.ceil(G.p.prog / 11) * 11 + 11 + k * 11; if (s < G.race.P.len) { const q = W.pathAt(G.race.P, s); flatQ(dy, q.x, .3, q.z, q.h, 2, 2, 0x35e0d0, 10, .75 - k * .06, 1); } } else if (pts) { let acc = 0, nxt = 12, n = 0; for (let i = 1; i < pts.length && n < 8; i++) { const a = pts[i - 1], b = pts[i], l = dist(a, b), h = Math.atan2(b.z - a.z, b.x - a.x); while (nxt < acc + l && n < 8) { const t = (nxt - acc) / l; flatQ(dy, a.x + (b.x - a.x) * t, .3, a.z + (b.z - a.z) * t, h, 1.7, 1.7, 0xff4d7a, 10, .85 - n * .08, 1); nxt += 12; n++; } acc += l; } } }
+  const dy = []; if (G.mode === 'race' || G.mode === 'drive') guide(dy);
   for (const q of G.puffs) { const r = q.s * (q.c === 0xffc531 ? 1 : 1.8 - q.l / q.L); flatQ(dy, q.x, q.y + .3, q.z, 0, r, r, q.c, 9, Math.min(1, q.l / q.L * 1.6), 0); }
   dynB.set(dy); if (skidDirty) { const a = []; for (const s of G.skids) flatQ(a, s.x, .05 + (s.k % 9) * .002, s.z, s.h, s.l, .22, 0x17101f, 10, .5, 0); skidB.set(a); skidDirty = false; }
   const src = G.mode !== 'title' && G.p ? G.p : { x: cx, z: cz }, ls = lampN++ % 8 ? lampNear : lampNear = W.knockNear(src.x, src.z, 70).filter(k => k.lx !== undefined && !k.down && Math.abs(k.lx - src.x) < 70 && Math.abs(k.lz - src.z) < 70).sort((a, b) => (a.lx - src.x) ** 2 + (a.lz - src.z) ** 2 - (b.lx - src.x) ** 2 - (b.lz - src.z) ** 2).slice(0, 6), lamps = new Float32Array(18); for (let i = 0; i < 6; i++) lamps.set(ls[i] ? [ls[i].lx, 6, ls[i].lz] : [src.x, -999, src.z], i * 3);
   const hp = G.p && G.mode !== 'title' && !G.p.roll ? [G.p.x + G.p.vx * ahead + Math.cos(G.p.h) * 2.2, G.p.y + .75, G.p.z + G.p.vz * ahead + Math.sin(G.p.h) * 2.2, 1] : [0, 0, 0, 0], hd = G.p ? [Math.cos(G.p.h), -.06, Math.sin(G.p.h)] : [1, 0, 0];
   const vis = W.stream(cx, cz, far + 40, cx + (G.p && G.mode !== 'title' ? G.p.vx * 1.6 : 0), cz + (G.p && G.mode !== 'title' ? G.p.vz * 1.6 : 0)).sort((a, b) => Math.hypot(a.x - v.eye[0], a.z - v.eye[2]) - Math.hypot(b.x - v.eye[0], b.z - v.eye[2]));
-  GFX.setStyle(G.mode === 'title' || !G.S ? DAY.style(21.8) : WX.light(DAY.style(G.S.time)));
-  G.view = { ...v, blobs, lamps, headP: hp, headD: hd, time: G.t, ground: [...vis.map(c => c.s), W.base], walls: vis.map(c => c.c), mirror: vis.filter(c => Math.hypot(c.x - cx, c.z - cz) < 125).map(c => c.c), glows: vis.map(c => c.g), items, glowItems: gl, dyn: dynB, skid: skidB }; GFX.render(G.view);
+  GFX.setStyle(G.style = G.mode === 'title' || !G.S ? DAY.style(21.8) : WX.light(DAY.style(G.S.time)));
+  G.view = { ...v, blobs, lamps, headP: hp, headD: hd, time: G.t, ground: [...vis.map(c => c.s), W.base], walls: vis.map(c => c.c), mirror: vis.filter(c => Math.hypot(c.x - cx, c.z - cz) < 125).map(c => c.c), glows: vis.map(c => c.g), items, glowItems: gl, dyn: dynB, skid: skidB }; GFX.render(G.view); UI.frame(G.view.vp);
 }
 let acc = 0, last = 0, hudT = 0, skN = 0;
 function tick(dt) {
@@ -210,7 +231,7 @@ function tick(dt) {
   if (p.cond < 40 && Math.random() < .12) puff(p.x + Math.cos(p.h) * 1.8, 1.2, p.z + Math.sin(p.h) * 1.8, 0x5a4a72, .9, 1);
   if (R) stepRace(dt); else { G.traffic.forEach(t => { stepTraffic(t, dt); if (t.live && Math.abs(t.x - p.x) < 7 && Math.abs(t.z - p.z) < 7) carCar(p, t); }); stepMission(dt); if (G.mode === 'drive') discover(); }
 }
-function gpsTick() { if (G.mode !== 'drive') return; const M = G.mission; let t = M ? M.target || (M.zone && !(M.sig > 0) ? M.zone : null) : G.waypoint; if (!M && G.waypoint && dist(G.p, G.waypoint) < 14) G.waypoint = t = null; G.route = t ? W.gps(G.p.x, G.p.z, t.x, t.z, G.p.h) : null; }
+function gpsTick() { if (G.mode !== 'drive') return; const M = G.mission; let t = M ? M.target || (M.zone && !(M.sig > 0) ? M.zone : null) : G.waypoint; if (!M && G.waypoint && dist(G.p, G.waypoint) < 14) G.waypoint = t = null; G.route = t ? W.gps(G.p.x, G.p.z, t.x, t.z, G.p.h) : null; if (G.route && G.route.length > 1) { const n = W.nearestEdge(G.p.x, G.p.z); if (n.d < n.e.w + 3) G.route[0] = { x: n.x, z: n.z }; } G.turn = nextTurn(); }
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000 || 0); last = now; UI.pad(); acc += dt; let n = 0; while (acc >= 1 / 60 && n++ < 6) { tick(1 / 60); acc -= 1 / 60; } if (n >= 6) acc = 0; ahead = (G.mode === 'drive' || G.mode === 'race') && !(G.race && G.race.t < 0) ? acc : 0;
   if (now - G.routeT > 400) { G.routeT = now; gpsTick(); } draw(dt); if (now - hudT > 66) { hudT = now; UI.update(); }
@@ -232,6 +253,6 @@ const AUTO = {
 };
 async function boot() {
   if (!GFX) { $('load').textContent = 'This phone or browser has no WebGL 2, which Newhall needs.'; return; }
-  try { await Promise.race([Promise.all([document.fonts.load('800 40px Montserrat')]), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
+  try { await Promise.race([Promise.all(['800 40px Montserrat', '500 20px "Instrument Sans"', '600 20px "Instrument Sans"', 'italic 800 40px "Sofia Sans XC"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
   AUTO.load(); CARS.init(); W.build(); dynB = new GFX.Buf(null, true); skidB = new GFX.Buf(null, true); G.traffic = Array.from({ length: 16 }, () => ({ live: false })); UI.init(); $('load').remove(); UI.title(); requestAnimationFrame(frame);
 }
