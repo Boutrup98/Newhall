@@ -189,24 +189,24 @@ function STORY(id, cb) {
 }
 function toWorld(x, z, h) { G.p = ownCar(x, z, h); G.mode = 'drive'; G.race = null; G.mission = null; G.wrecks = []; G.bars = []; G.traffic.forEach(t => spawnTraffic(t)); G.peds.forEach(p => p.live = 0); snapCam(); UI.hud(true); }
 function newGame(look) { G.S = G.fresh(look); G.p = mkCar('sable', 0, 0, 0, 0); G.save(); STORY('arrive', () => STORY('meet', () => { startRace('jason'); UI.help(); })); }
-function resume() { const S = G.S = G.load(); SND.set(S.sound, S.music); GFX.setLow(S.gfx === 'low'); if (S.stage !== 'free') return newGame(S.look); toWorld(W.loc.home.x - 12, W.loc.home.z, 0); checkStory(); }
+function resume() { const S = G.S = G.load(); SND.set(S.sound, S.music); if (S.stage !== 'free') return newGame(S.look); toWorld(W.loc.home.x - 12, W.loc.home.z, 0); checkStory(); }
 // Camera and frame --------------------------------------------------------------------
 function snapCam() { G.cam.h = G.p.h; G.cam.x = G.p.x; G.cam.z = G.p.z; }
 function view(dt) {
   const as = GFX.canvas.clientWidth / Math.max(1, GFX.canvas.clientHeight), por = as < 1; G.shake = Math.max(0, G.shake - dt * 1.6); const j = () => (Math.random() - .5) * G.shake * 1.4;
   if (G.mode === 'title' || !G.p || (G.mode === 'menu' && !G.S)) { const a = G.t * .05, c = [310, 0, 220]; return { eye: [c[0] + Math.cos(a) * 150, 62, c[2] + Math.sin(a) * 120], at: [c[0] + Math.cos(a + .9) * 40, 0, c[2] + Math.sin(a + .9) * 40], fov: por ? 1.05 : .8 }; }
   if (G.cine) { const C = G.cine, b = C.base, d = Math.sin(C.t * .16) * 3, k = por ? 1.25 : 1; return { eye: [C.o.x + b[0] * k + d + j(), b[1] * k, C.o.z + b[2] * k], at: [C.o.x + b[3] + d * .4, b[4] - (por ? 2 : 0), C.o.z + b[5]], fov: por ? .95 : .72 }; }
-  const p = G.p, v = speed(p), c = G.cam; let hh = p.h; if (G.race && G.race.script) hh = Math.PI; const vx = p.vx * .12, vz = p.vz * .12; c.h += wrap(hh - c.h) * Math.min(1, 3.4 * dt); c.x += (p.x + vx - c.x) * Math.min(1, 14 * dt); c.z += (p.z + vz - c.z) * Math.min(1, 14 * dt); c.k += (1 + v * .008 - c.k) * Math.min(1, 1.5 * dt);
+  const p0 = G.p, p = ahead > 0 && !(G.race && G.race.script) ? { ...p0, x: p0.x + p0.vx * ahead, z: p0.z + p0.vz * ahead, h: p0.h + p0.w * ahead } : p0, v = speed(p), c = G.cam; let hh = p.h; if (G.race && G.race.script) hh = Math.PI; const vx = p.vx * .12, vz = p.vz * .12; c.h += wrap(hh - c.h) * Math.min(1, 3.4 * dt); c.x += (p.x + vx - c.x) * Math.min(1, 14 * dt); c.z += (p.z + vz - c.z) * Math.min(1, 14 * dt); c.k += (1 + v * .008 - c.k) * Math.min(1, 1.5 * dt);
   if (G.race && G.race.script) { const l = G.race.script.air ? 1 : 0; c.x = p.x; c.z = p.z; const k = .62; return { eye: [p.x + 15 * k + j(), 17 * k + p.y * .3, p.z + 14 * k + j()], at: [p.x - 5, p.y * .6 + 1, p.z], fov: .85 }; }
   const F = [Math.cos(c.h), Math.sin(c.h)], K = c.k * (por ? 1.28 : 1), B = 18 * K, H = 31 * K, A = por ? 4 : 7; return { eye: [c.x - F[0] * B + j(), H + j(), c.z - F[1] * B + j()], at: [c.x + F[0] * A, 0, c.z + F[1] * A], fov: .82, focus: [p.x, p.y + 1, p.z], cut: 1 };
 }
 const flatQ = (a, x, y, z, h, l, w, col, mat, al, ch) => { const c = Math.cos(h), s = Math.sin(h), P = (u, v) => [x + c * u - s * v, y, z + s * u + c * v], q = ch ? [P(-l, -w), P(0, -w * .0), P(-l, w), P(-l * 1.6, 0)] : [P(-l, w), P(l, w), P(l, -w), P(-l, -w)], U = [[-1, -1], [1, -1], [1, 1], [-1, 1]], C = GFX.hex(col); for (const i of [0, 1, 2, 0, 2, 3]) a.push(...q[i], 0, 1, 0, ...C, mat, ...U[i], al, 0); };
-let dynB, skidB, skidDirty = true; const rgb = CARS.paints.map(h => GFX && GFX.hex(h));
+let dynB, skidB, skidDirty = true, lampNear = [], lampN = 0, showroom = null, ahead = 0; const rgb = CARS.paints.map(h => GFX && GFX.hex(h));
 function draw(dt) {
-  const v = view(dt), items = [], gl = [], blobs = [], cx = v.at[0], cz = v.at[2], C = (c, sh) => { const m = GFX.model(c.x, c.y + (c.roll ? 1.0 * (1 - Math.cos(c.roll)) : 0) + .01, c.z, c.hs !== undefined ? c.hs : c.h, c.pitch, c.roll + c.lean, CARS.SC); const lod = c !== G.p && !G.cine && Math.hypot(c.x - cx, c.z - cz) > 30 ? '-lo' : ''; if (c.y < 2.5) blobs.push({ buf: CARS.props.blob, m: GFX.model(c.x, c.y, c.z, c.hs !== undefined ? c.hs : c.h) }); items.push({ buf: CARS.buf[c.s.body + lod], m, tint: rgb[c.paint] }); if (!c.wreck && !c.roll) gl.push({ buf: CARS.props.cone, m: GFX.model(c.x, 0, c.z, c.h) }); };
+  const v = view(dt), items = [], gl = [], blobs = [], cx = v.at[0], cz = v.at[2], C = (c0, sh) => { const live = !G.cine && !c0.wreck && ahead > 0, c = live ? { x: c0.x + (c0.vx || 0) * ahead, z: c0.z + (c0.vz || 0) * ahead, y: c0.y, h: c0.h + (c0.w || 0) * ahead, hs: c0.hs, pitch: c0.pitch, roll: c0.roll, lean: c0.lean, s: c0.s, paint: c0.paint, wreck: c0.wreck } : c0; const m = GFX.model(c.x, c.y + (c.roll ? 1.0 * (1 - Math.cos(c.roll)) : 0) + .01, c.z, c.hs !== undefined ? c.hs : c.h, c.pitch, c.roll + c.lean, CARS.SC); const lod = c0 !== G.p && !G.cine && Math.hypot(c.x - cx, c.z - cz) > 30 ? '-lo' : ''; if (c.y < 2.5) blobs.push({ buf: CARS.props.blob, m: GFX.model(c.x, c.y, c.z, c.hs !== undefined ? c.hs : c.h) }); items.push({ mirror: Math.abs(c.x - cx) + Math.abs(c.z - cz) < 60, lo: CARS.buf[c.s.body + '-lo'], buf: CARS.buf[c.s.body + lod], m, tint: rgb[c.paint] }); if (!c.wreck && !c.roll) gl.push({ buf: CARS.props.cone, m: GFX.model(c.x, 0, c.z, c.h) }); };
   const near = (o, r) => Math.abs(o.x - cx) < r && Math.abs(o.z - cz) < r, far = G.mode === 'title' || G.cine || (G.race && G.race.script) ? 230 : 95;
   for (const k of W.knock) if (!(k.t !== 'lamp' && G.mode === 'title') && near(k, k.t === 'lamp' ? 75 : 55)) items.push({ buf: CARS.props[k.t], m: GFX.model(k.x, k.y || 0, k.z, k.h, k.down ? k.r : 0) });
-  W.display.forEach((d, i) => { if (near(d, 90)) { const c = mkCar(['kestrel', 'dorado', 'sable', 'vanta'][i], [2, 1, 0, 5][i], d.x, d.z, d.h); c.wreck = 1; C(c); } });
+  showroom = showroom || W.display.map((d, i) => Object.assign(mkCar(['kestrel', 'dorado', 'sable', 'vanta'][i], [2, 1, 0, 5][i], d.x, d.z, d.h), { wreck: 1 })); showroom.forEach(c => near(c, 90) && C(c));
   const ped = p => { const w = Math.abs(Math.sin(G.t * 9 + p.ph)); items.push({ buf: CARS.props[p.k], m: GFX.model(p.x, p.hop ? .7 * Math.sin(p.hop / .35 * 3.1) + .1 : w * .12, p.z, p.h, 0, 0, 1.05) }); };
   if (G.cine) { G.cine.cars.forEach(c => C(c)); G.cine.peds.forEach(ped); if (G.cine.smoke && Math.random() < .3) puff(G.cine.o.x + 1, 1.2, G.cine.o.z, 0x8f82a6, 1.4, 1.6); }
   else if (G.mode !== 'title' && G.p) {
@@ -218,12 +218,12 @@ function draw(dt) {
   const dy = []; if (G.mode === 'race' && !G.race.script || G.mode === 'drive') { const pts = G.race ? null : G.route; if (G.race) for (let k = 0; k < 9; k++) { const s = Math.ceil(G.p.prog / 11) * 11 + 11 + k * 11; if (s < G.race.P.len) { const q = W.pathAt(G.race.P, s); flatQ(dy, q.x, .3, q.z, q.h, 2, 2, 0x35e0d0, 10, .75 - k * .06, 1); } } else if (pts) { let acc = 0, nxt = 12, n = 0; for (let i = 1; i < pts.length && n < 8; i++) { const a = pts[i - 1], b = pts[i], l = dist(a, b), h = Math.atan2(b.z - a.z, b.x - a.x); while (nxt < acc + l && n < 8) { const t = (nxt - acc) / l; flatQ(dy, a.x + (b.x - a.x) * t, .3, a.z + (b.z - a.z) * t, h, 1.7, 1.7, 0xff4d7a, 10, .85 - n * .08, 1); nxt += 12; n++; } acc += l; } } }
   for (const q of G.puffs) { const r = q.s * (q.c === 0xffc531 ? 1 : 1.8 - q.l / q.L); flatQ(dy, q.x, q.y + .3, q.z, 0, r, r, q.c, 9, Math.min(1, q.l / q.L * 1.6), 0); }
   dynB.set(dy); if (skidDirty) { const a = []; for (const s of G.skids) flatQ(a, s.x, .05 + (s.k % 9) * .002, s.z, s.h, s.l, .22, 0x17101f, 10, .5, 0); skidB.set(a); skidDirty = false; }
-  const src = G.cine ? G.cine.o : G.mode !== 'title' && G.p ? G.p : { x: cx, z: cz }, ls = W.knock.filter(k => k.lx !== undefined && !k.down && Math.abs(k.lx - src.x) < 70 && Math.abs(k.lz - src.z) < 70).sort((a, b) => (a.lx - src.x) ** 2 + (a.lz - src.z) ** 2 - (b.lx - src.x) ** 2 - (b.lz - src.z) ** 2).slice(0, 6), lamps = new Float32Array(18); for (let i = 0; i < 6; i++) lamps.set(ls[i] ? [ls[i].lx, 6, ls[i].lz] : [src.x, -999, src.z], i * 3);
-  const hp = G.p && !G.cine && G.mode !== 'title' && !G.p.roll ? [G.p.x + Math.cos(G.p.h) * 2.2, G.p.y + .75, G.p.z + Math.sin(G.p.h) * 2.2, 1] : [0, 0, 0, 0], hd = G.p ? [Math.cos(G.p.h), -.06, Math.sin(G.p.h)] : [1, 0, 0];
-  const vis = W.chunks.filter(c => Math.hypot(c.x - cx, c.z - cz) < far + 40), sc = vis.filter(c => Math.hypot(c.x - cx, c.z - cz) < 1);
-  G.view = { ...v, blobs, lamps, headP: hp, headD: hd, time: G.t, statics: vis.flatMap(c => [c.s, c.c]), casters: sc.map(c => c.c), glows: vis.map(c => c.g), items, glowItems: gl, dyn: dynB, skid: skidB }; GFX.render(G.view);
+  const src = G.cine ? G.cine.o : G.mode !== 'title' && G.p ? G.p : { x: cx, z: cz }, ls = lampN++ % 8 ? lampNear : lampNear = W.knock.filter(k => k.lx !== undefined && !k.down && Math.abs(k.lx - src.x) < 70 && Math.abs(k.lz - src.z) < 70).sort((a, b) => (a.lx - src.x) ** 2 + (a.lz - src.z) ** 2 - (b.lx - src.x) ** 2 - (b.lz - src.z) ** 2).slice(0, 6), lamps = new Float32Array(18); for (let i = 0; i < 6; i++) lamps.set(ls[i] ? [ls[i].lx, 6, ls[i].lz] : [src.x, -999, src.z], i * 3);
+  const hp = G.p && !G.cine && G.mode !== 'title' && !G.p.roll ? [G.p.x + G.p.vx * ahead + Math.cos(G.p.h) * 2.2, G.p.y + .75, G.p.z + G.p.vz * ahead + Math.sin(G.p.h) * 2.2, 1] : [0, 0, 0, 0], hd = G.p ? [Math.cos(G.p.h), -.06, Math.sin(G.p.h)] : [1, 0, 0];
+  const vis = W.chunks.filter(c => Math.hypot(c.x - cx, c.z - cz) < far + 40).sort((a, b) => Math.hypot(a.x - v.eye[0], a.z - v.eye[2]) - Math.hypot(b.x - v.eye[0], b.z - v.eye[2]));
+  G.view = { ...v, blobs, lamps, headP: hp, headD: hd, time: G.t, ground: vis.map(c => c.s), walls: vis.map(c => c.c), mirror: vis.filter(c => Math.hypot(c.x - cx, c.z - cz) < 125).map(c => c.c), glows: vis.map(c => c.g), items, glowItems: gl, dyn: dynB, skid: skidB }; GFX.render(G.view);
 }
-let acc = 0, last = 0, slow = 0, hudT = 0, skN = 0;
+let acc = 0, last = 0, hudT = 0, skN = 0;
 function tick(dt) {
   G.t += dt; if (G.cine) G.cine.t += dt;
   for (const q of G.puffs) { q.x += q.vx * dt; q.y = Math.max(.1, q.y + q.vy * dt); q.z += q.vz * dt; q.vx *= .96; q.vz *= .96; q.l -= dt; if (q.c === 0xffc531) q.vy -= 18 * dt; } G.puffs = G.puffs.filter(q => q.l > 0);
@@ -236,13 +236,26 @@ function tick(dt) {
 }
 function gpsTick() { if (G.mode !== 'drive') return; const M = G.mission; let t = M ? M.target || (M.zone && !(M.sig > 0) ? M.zone : null) : G.waypoint; if (!M && !t && !G.S.jobs && !G.S.met) t = W.loc.henry; if (!M && G.waypoint && dist(G.p, G.waypoint) < 14) G.waypoint = t = null; G.route = t ? W.gps(G.p.x, G.p.z, t.x, t.z) : null; }
 function frame(now) {
-  requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000 || 0); last = now; UI.pad(); acc += dt; let n = 0; while (acc >= 1 / 60 && n++ < 6) { tick(1 / 60); acc -= 1 / 60; } if (n >= 6) acc = 0;
-  if (now - G.routeT > 400) { G.routeT = now; gpsTick(); } draw(dt); if (now - hudT > 50) { hudT = now; UI.update(); }
+  requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000 || 0); last = now; UI.pad(); acc += dt; let n = 0; while (acc >= 1 / 60 && n++ < 6) { tick(1 / 60); acc -= 1 / 60; } if (n >= 6) acc = 0; ahead = (G.mode === 'drive' || G.mode === 'race') && !(G.race && (G.race.t < 0 || G.race.script)) ? acc : 0;
+  if (now - G.routeT > 400) { G.routeT = now; gpsTick(); } draw(dt); if (now - hudT > 66) { hudT = now; UI.update(); }
   const live = G.mode === 'drive' || (G.mode === 'race' && !(G.race.script && G.race.script.land)); SND.engine(G.p ? speed(G.p) : 0, G.inp.gas, G.p ? Math.max(0, G.p.slip - 3) : 0, live); SND.tick(G.mode === 'race');
-  if (dt > .03 && dt < .1) { if (++slow > 90) { slow = 0; if (GFX.getQuality() > .65) GFX.setQuality(GFX.getQuality() - .15); else if (!GFX.isLow() && G.S && !G.S.gfx) { GFX.setLow(true); GFX.setQuality(1); } } } else slow = Math.max(0, slow - 1);
+  AUTO.step(dt);
 }
+// Automatic graphics: watch the real frame rate, then trade resolution first and effects second.
+const AUTO = {
+  sum: 0, n: 0, good: 0, on: true, warm: 90,
+  load() { try { const g = JSON.parse(localStorage.getItem('newhall.gfx')); if (g) { this.mode = g.mode; GFX.setTier(g.t); GFX.setQuality(g.q); } } catch (e) {} this.mode = this.mode || 'auto'; },
+  save() { try { localStorage.setItem('newhall.gfx', JSON.stringify({ mode: this.mode, t: GFX.getTier(), q: GFX.getQuality() })); } catch (e) {} },
+  set(m) { this.mode = m; const i = ['low', 'medium', 'high'].indexOf(m); GFX.setTier(i < 0 ? 1 : i); GFX.setQuality(1); this.n = this.sum = 0; this.warm = 30; this.save(); },
+  step(dt) {
+    if ((G.mode === 'drive' || G.mode === 'race') && dt > 0 && dt < .1) this.avg = (this.avg || dt) * .97 + dt * .03;
+    if (this.mode !== 'auto' || (G.mode !== 'drive' && G.mode !== 'race') || dt <= 0 || dt >= .1) return; if (this.warm-- > 0) return;
+    this.sum += dt; if (++this.n < 50) return; const ms = this.sum / this.n * 1000; this.sum = this.n = 0; const t = GFX.getTier(), q = GFX.getQuality();
+    if (ms > 18.8) { if (q > .8) GFX.setQuality(q - (ms > 26 ? .25 : .13)); else if (t > 0) { GFX.setTier(t - 1); GFX.setQuality(1); } else if (q > .62) GFX.setQuality(q - .12); else return; this.warm = 25; this.save(); }
+  }
+};
 async function boot() {
   if (!GFX) { $('load').textContent = 'This phone or browser has no WebGL 2, which Newhall needs.'; return; }
   try { await Promise.race([Promise.all([document.fonts.load('800 40px Montserrat')]), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
-  CARS.init(); W.build(); W.knock.forEach(k => { k.ix = k.x; k.iz = k.z; }); dynB = new GFX.Buf(null, true); skidB = new GFX.Buf(null, true); G.traffic = Array.from({ length: 16 }, () => ({ live: false })); G.peds = Array.from({ length: 22 }, () => ({ live: 0 })); UI.init(); $('load').remove(); UI.title(); requestAnimationFrame(frame);
+  AUTO.load(); CARS.init(); W.build(); W.knock.forEach(k => { k.ix = k.x; k.iz = k.z; }); dynB = new GFX.Buf(null, true); skidB = new GFX.Buf(null, true); G.traffic = Array.from({ length: 16 }, () => ({ live: false })); G.peds = Array.from({ length: 22 }, () => ({ live: 0 })); UI.init(); $('load').remove(); UI.title(); requestAnimationFrame(frame);
 }
