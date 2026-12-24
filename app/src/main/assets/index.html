@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Newhall</title>
-<meta name="claude:search" content="Newhall is an open-world driving game seen from above in a realistic night-time style with wet, neon-lit streets. The player explores a neon old town at night, races, does delivery and car-finding jobs, and collects and tunes cars. Arcade racing game, city driver, street racing.">
+<meta name="claude:search" content="Newhall is an open-world driving game seen from above in a realistic night-time style with wet, neon-lit streets. The player explores a neon old town through a full day and night cycle with sun and rain, races, does delivery and car-finding jobs, and collects and tunes cars. Arcade racing game, city driver, street racing.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -12,7 +12,7 @@
 <p id="load">Building Newhall…</p>
 <div id="hud" hidden>
   <button id="mapBtn" aria-label="Open map"><canvas id="mini" width="280" height="280"></canvas><span id="street"></span></button>
-  <div id="info"><b id="cash"></b></div>
+  <div id="info"><b id="cash"></b><span id="clock"></span></div>
   <button id="pauseBtn" aria-label="Pause"><i></i><i></i></button>
   <div id="task"><b id="taskT"></b><span id="taskS"></span><div id="bars"></div></div>
   <div id="speed"><b id="kmh">0</b><span>km/h</span><div id="cond"><i></i></div></div>
@@ -24,6 +24,6 @@
 <div id="toast"><b></b><span></span></div>
 <div id="panel" hidden></div>
 <div id="fade"></div>
-<script src="js/gl.js"></script><script src="js/cars.js"></script><script src="js/world.js"></script><script src="js/audio.js"></script><script src="js/game.js"></script><script src="js/ui.js"></script>
+<script src="js/gl.js"></script><script src="js/cars.js"></script><script src="js/world.js"></script><script src="js/audio.js"></script><script src="js/daytime.js"></script><script src="js/weather.js"></script><script src="js/game.js"></script><script src="js/ui.js"></script>
 </body>
 </html>

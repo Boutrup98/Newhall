@@ -53,6 +53,7 @@ const CARS = (() => {
     props.beam = mk(m => m.box(0, 7, 0, .5, 1, 16, 0xffc531, 2));
     const cone = new GFX.Mesh(); cone.glow(7, .24, 0, 6.5, 2.8, [1, .85, .5], .55); cone.glow(-3, .24, 0, 1.3, 1.1, [1, .05, .05], .22); props.cone = cone.build();
     const blob = new GFX.Mesh(); blob.quad([-2.75, .22, 1.35], [2.75, .22, 1.35], [2.75, .22, -1.35], [-2.75, .22, -1.35], 0, 14, [[-1, -1], [1, -1], [1, 1], [-1, 1]], [.85, 0]); props.blob = blob.build(); const disc = new GFX.Mesh(); disc.glow(0, .25, 0, 1, 1, [1, .75, .2], .9); props.disc = disc.build();
+[0xb3202c, 0x1c1e24, 0xd8a020, 0x1f6f78, 0xd8d8d4].forEach((k, i) => props['u' + i] = mk(m => { m.box(.12, 1.2, .2, .04, 1, .04, 0x18181a); const P = []; for (let a = 0; a <= 8; a++) { const t = -a / 8 * 6.2832, r = []; for (const [q, y] of [[.86, 2.12], [.6, 2.3], [.02, 2.42]]) r.push([.12 + Math.cos(t) * q, y, .2 + Math.sin(t) * q]); P.push(r); } m.grid(P, a => [a % 2 ? k : [(k >> 16) / 300, (k >> 8 & 255) / 300, (k & 255) / 300], 0]); }));
     [[0x8c2f2f,0x23283a,0xc98d6a],[0x2f4a48,0x3a3026,0x7a4e38],[0xb9a77c,0x2a3040,0xd6a685],[0xd8d5cc,0x3a3a44,0x5a3a2c],[0x3a3550,0x1d1d22,0xb98863]].forEach(([a,b,c],i)=>props['p'+i]=mk(m=>{for(const s of[1,-1]){m.ell(s*.08,.45,s*.11,.1,.46,.1,b);m.ell(s*-.05,1.12,s*.27,.075,.34,.075,a);}m.ell(0,1.15,0,.15,.38,.23,a);m.ell(.01,1.66,0,.12,.15,.115,c);m.ell(-.02,1.72,0,.135,.12,.13,[0x15100e,0x2a1a10,0x6b4a22][i%3]);}));
   }
   // transform a body into world space for static parked cars

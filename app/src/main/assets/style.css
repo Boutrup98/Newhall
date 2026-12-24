@@ -17,6 +17,7 @@ h1,h2{font-weight:800;font-style:italic;line-height:1.05}
 #street{position:absolute;left:50%;top:100%;transform:translate(-50%,6px);white-space:nowrap;font-size:13px;font-weight:600}
 #info{right:calc(var(--pad) + 58px);top:12px;text-align:right;display:grid;justify-items:end;font-size:13px;font-weight:600;line-height:1.35}
 #cash{font-size:23px;font-weight:800;font-style:italic;line-height:1.15;font-variant-numeric:tabular-nums}
+#clock{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
 #pauseBtn{right:var(--pad);top:12px;width:46px;height:46px;border:0;border-radius:50%;background:var(--glass);display:flex;gap:5px;align-items:center;justify-content:center;padding:0}
 #pauseBtn i{width:4px;height:16px;border-radius:2px;background:#fff}
 #task{top:12px;left:50%;transform:translateX(-50%);max-width:min(44vw,380px);background:var(--glass);border-radius:12px;padding:7px 16px;text-align:center;line-height:1.25}

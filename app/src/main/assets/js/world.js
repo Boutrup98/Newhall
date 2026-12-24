@@ -90,7 +90,7 @@ const W = (() => {
   const loc = {};
   function block(x0, x1, z0, z1, type) {
     const a = x0 + HW, b = x1 - HW, c = z0 + HW, d = z1 - HW, m = at((a + b) / 2, (c + d) / 2).s, SW = 4;
-    m.box((a + b) / 2, 0, (c + d) / 2, b - a, .16, d - c, 0x8f82a6, 0, type === 'park' ? 0x3f8a66 : 0x8f82a6, 4);
+    m.box((a + b) / 2, 0, (c + d) / 2, b - a, .16, d - c, 0x8f82a6, 0, type === 'park' ? 0x4a6b2c : 0x8f82a6, 4);
     m.flat(a, b, c, c + .5, .17, 0xb3a5c9); m.flat(a, b, d - .5, d, .17, 0xb3a5c9); m.flat(a, a + .5, c, d, .17, 0xb3a5c9); m.flat(b - .5, b, c, d, .17, 0xb3a5c9);
     for (let x = a + 14; x < b - 6; x += 32) { lamp(x, c + .9, 0, -1); lamp(x + 8, d - .9, 0, 1); }
     for (let z = c + 14; z < d - 6; z += 32) { lamp(a + .9, z, -1, 0); lamp(b - .9, z + 8, 1, 0); }

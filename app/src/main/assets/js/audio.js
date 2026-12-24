@@ -1,7 +1,7 @@
 // All sound is synthesised, so there are no audio files to license.
 'use strict';
 const SND = (() => {
-  let A, master, eng, engG, eng2, lp, skid, music, on = true, mus = true, step = 0, next = 0, noiseB;
+  let A, rainG, master, eng, engG, eng2, lp, skid, music, on = true, mus = true, step = 0, next = 0, noiseB;
   function start() {
     if (A) { A.resume && A.resume().catch(() => {}); return; }
     try { A = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
@@ -10,6 +10,7 @@ const SND = (() => {
     lp = A.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 400; engG = A.createGain(); engG.gain.value = 0; lp.connect(engG).connect(master);
     eng = A.createOscillator(); eng.type = 'sawtooth'; eng.connect(lp); eng.start(); eng2 = A.createOscillator(); eng2.type = 'square'; const g2 = A.createGain(); g2.gain.value = .5; eng2.connect(g2).connect(lp); eng2.start();
     const n = A.createBufferSource(); n.buffer = noiseB; n.loop = true; const bp = A.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1500; bp.Q.value = 2.5; skid = A.createGain(); skid.gain.value = 0; n.connect(bp).connect(skid).connect(master); n.start();
+    const rn = A.createBufferSource(); rn.buffer = noiseB; rn.loop = true; rn.playbackRate.value = .8; const rf = A.createBiquadFilter(); rf.type = 'lowpass'; rf.frequency.value = 2600; rainG = A.createGain(); rainG.gain.value = 0; rn.connect(rf).connect(rainG).connect(master); rn.start();
     music = A.createGain(); music.gain.value = mus ? .3 : 0; music.connect(master); next = A.currentTime + .1;
   }
   const env = (dst, t, v, len) => { const g = A.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + len); g.connect(dst); return g; };
@@ -34,6 +35,7 @@ const SND = (() => {
   }
   return {
     start, tick, hush() { if (A) A.suspend().catch(() => {}); }, wake() { if (A) A.resume().catch(() => {}); },
+    rain(k) { if (A) rainG.gain.setTargetAtTime(k * .16, A.currentTime, .4); },
     engine(v, gas, slip, live) {
       if (!A) return; const t = A.currentTime, g = [0, 9, 17, 26, 36, 60]; let k = 0; while (v > g[k + 1]) k++; const f = 48 + ((v - g[k]) / (g[k + 1] - g[k])) * 62 + k * 6;
       eng.frequency.setTargetAtTime(f, t, .05); eng2.frequency.setTargetAtTime(f / 2, t, .05); lp.frequency.setTargetAtTime(260 + gas * 700 + v * 14, t, .08);

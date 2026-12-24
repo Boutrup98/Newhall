@@ -6,7 +6,7 @@ const G = {
   S: null, mode: 'title', t: 0, cam: { h: 0, x: 0, z: 0, k: 1 }, inp: { steer: 0, gas: 0, brake: 0, hand: 0 }, p: null, traffic: [], peds: [], puffs: [], skids: [], mission: null, race: null, bars: [], flying: [], waypoint: null, route: null, routeT: 0, shake: 0, wrecks: [],
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.S)); } catch (e) {} },
   load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } },
-  fresh() { return { v: 2, money: 500, jobs: 0, cars: [{ k: 'pomelo', paint: 5, cond: 100 }], cur: 0, cap: 5, edges: [], ramps: [], done: {}, sound: true, music: true }; }
+  fresh() { return { v: 2, time: 18, wx: WX.fresh(), money: 500, jobs: 0, cars: [{ k: 'pomelo', paint: 5, cond: 100 }], cur: 0, cap: 5, edges: [], ramps: [], done: {}, sound: true, music: true }; }
 };
 const RACES = {
   r1: { name: 'Market Loop', at: [3, 3], corners: [[3, 3], [3, 5], [5, 5], [5, 2], [3, 2], [3, 3]], laps: 2, prize: 600, opp: [['pomelo', 2, .9], ['corvid', 4, .88], ['pomelo', 5, .84]] },
@@ -23,9 +23,9 @@ function stepCar(c, i, dt, assist) {
   if (onG) {
     const k = .62 + .38 * c.cond / 100, top = s.top * k * (c.boost || 1);
     if (i.gas) vf += s.acc * (1 - (vf / top) * Math.abs(vf / top)) * i.gas * dt; else vf -= vf * .35 * dt;
-    if (i.brake) vf = vf > .6 ? Math.max(0, vf - 27 * dt) : Math.max(-9, vf - 9 * dt);
+    if (i.brake) vf = vf > .6 ? Math.max(0, vf - 27 * (.35 + .65 * WX.grip()) * dt) : Math.max(-9, vf - 9 * dt);
     if (i.hand) vf -= vf * .45 * dt;
-    const gr = s.grip * (i.hand ? .2 : Math.abs(vl) > 6 ? .55 : 1); vl *= Math.exp(-gr * dt); c.slip = Math.abs(vl);
+    const gr = s.grip * WX.grip() * (i.hand ? .2 : Math.abs(vl) > 6 ? .55 : 1); vl *= Math.exp(-gr * dt); c.slip = Math.abs(vl);
     const tgt = i.steer * s.turn * clamp(Math.abs(vf) / 8, 0, 1) / (1 + (vf / 46) ** 2) * (vf < -.3 ? -1 : 1) * (i.hand ? 1.45 : 1); c.w += (tgt - c.w) * Math.min(1, 11 * dt); c.h += c.w * dt;
     if (assist && Math.abs(i.steer) < .12 && vf > 6 && !i.hand) { const n = Math.round(c.h / (Math.PI / 2)) * Math.PI / 2, d = n - c.h; if (Math.abs(d) < .42) c.h += d * Math.min(1, 3.2 * dt); }
     const F = [Math.cos(c.h), Math.sin(c.h)]; c.vx = F[0] * vf - F[1] * vl; c.vz = F[1] * vf + F[0] * vl;
@@ -64,10 +64,11 @@ function spawnTraffic(t, far) {
   const p = G.p; for (let k = 0; k < 12; k++) { const e = W.edges[Math.floor(Math.random() * W.edges.length)], rev = Math.random() < .5, a = rev ? e.b : e.a, b = rev ? e.a : e.b, A = W.nodes[a], B = W.nodes[b], s = 12 + Math.random() * (e.len - 24), x = A.x + (B.x - A.x) * s / e.len, z = A.z + (B.z - A.z) * s / e.len, d = Math.hypot(x - p.x, z - p.z); if (d < (far ? 95 : 35) || d > 190) continue; const ks = ['corvid', 'mulebox', 'pomelo', 'hauler', 'kestrel', 'corvid']; Object.assign(t, mkCar(ks[Math.floor(Math.random() * 6)], Math.floor(Math.random() * 8), x, z, 0), { a, b, e, d: s, sp: 9 + Math.random() * 4, v: 9, ox: 0, oz: 0, spin: 0, turn: null, knock: 0, live: true }); return; } t.live = false;
 }
 function stepTraffic(t, dt) {
+  if (!t.live && G.traffic.indexOf(t) >= DAY.traffic(G.S.time)) return;
   if (!t.live || dist(t, G.p) > 210) return spawnTraffic(t, true);
   if (t.knock > 0) { t.knock -= dt; t.x += t.vx * dt; t.z += t.vz * dt; const k = Math.exp(-2.2 * dt); t.vx *= k; t.vz *= k; collide(t); t.v = 0; t.ox = t.x - t.rx; t.oz = t.z - t.rz; t.stall = 1; return; }
   let block = false; const F = [Math.cos(t.h), Math.sin(t.h)]; for (const o of [G.p, ...G.traffic]) { if (o === t || !o || o.live === false) continue; const dx = o.x - t.x, dz = o.z - t.z, a = dx * F[0] + dz * F[1], b = Math.abs(-dx * F[1] + dz * F[0]); if (a > 1 && a < 5 + t.v * .8 && b < 2.3) { block = true; break; } }
-  t.v += ((block ? 0 : t.turn ? 7 : t.sp) - t.v) * Math.min(1, (block ? 5 : 1.6) * dt); let x, z, h; const A = W.nodes[t.a], B = W.nodes[t.b], L = t.e.len, u = [(B.x - A.x) / L, (B.z - A.z) / L];
+  t.v += ((block ? 0 : t.turn ? 7 : t.sp * (1 - .2 * WX.st.wet)) - t.v) * Math.min(1, (block ? 5 : 1.6) * dt); let x, z, h; const A = W.nodes[t.a], B = W.nodes[t.b], L = t.e.len, u = [(B.x - A.x) / L, (B.z - A.z) / L];
   if (!t.turn) {
     t.d += t.v * dt; if (t.d > L - 10) { const o = B.e.filter(q => q[0] !== t.a), n = o[Math.floor(Math.random() * o.length)] || B.e[0], C = W.nodes[n[0]], v = [(C.x - B.x) / n[1].len, (C.z - B.z) / n[1].len], P = [B.x - u[0] * 10 - u[1] * 3.1, B.z - u[1] * 10 + u[0] * 3.1], Q = [B.x + v[0] * 10 - v[1] * 3.1, B.z + v[1] * 10 + v[0] * 3.1], st = u[0] === v[0] && u[1] === v[1]; t.turn = { P, Q, M: st ? [(P[0] + Q[0]) / 2, (P[1] + Q[1]) / 2] : u[0] ? [Q[0], P[1]] : [P[0], Q[1]], t: 0, l: Math.hypot(Q[0] - P[0], Q[1] - P[1]) * 1.1, n }; }
     x = A.x + u[0] * t.d - u[1] * 3.1; z = A.z + u[1] * t.d + u[0] * 3.1; h = Math.atan2(u[1], u[0]);
@@ -168,7 +169,7 @@ function discover() {
 }
 function toWorld(x, z, h) { G.p = ownCar(x, z, h); G.mode = 'drive'; G.race = null; G.mission = null; G.wrecks = []; G.bars = []; G.traffic.forEach(t => spawnTraffic(t)); G.peds.forEach(p => p.live = 0); snapCam(); UI.hud(true); }
 function newGame() { G.S = G.fresh(); toWorld(W.loc.home.x - 12, W.loc.home.z, 0); G.save(); UI.help(); }
-function resume() { const S = G.S = G.load(); SND.set(S.sound, S.music); toWorld(W.loc.home.x - 12, W.loc.home.z, 0); }
+function resume() { const S = G.S = G.load(); if (S.time === undefined) S.time = 18; SND.set(S.sound, S.music); toWorld(W.loc.home.x - 12, W.loc.home.z, 0); }
 // Camera and frame --------------------------------------------------------------------
 function snapCam() { G.cam.h = G.p.h; G.cam.x = G.p.x; G.cam.z = G.p.z; }
 function view(dt) {
@@ -184,7 +185,7 @@ function draw(dt) {
   const near = (o, r) => Math.abs(o.x - cx) < r && Math.abs(o.z - cz) < r, far = G.mode === 'title' ? 230 : 95;
   for (const k of W.knock) if (!(k.t !== 'lamp' && G.mode === 'title') && near(k, k.t === 'lamp' ? 75 : 55)) items.push({ buf: CARS.props[k.t], m: GFX.model(k.x, k.y || 0, k.z, k.h, k.down ? k.r : 0) });
   showroom = showroom || W.display.map((d, i) => Object.assign(mkCar(['kestrel', 'dorado', 'sable', 'vanta'][i], [2, 1, 0, 5][i], d.x, d.z, d.h), { wreck: 1 })); showroom.forEach(c => near(c, 90) && C(c));
-  const ped = p => { const w = Math.abs(Math.sin(G.t * 9 + p.ph)); items.push({ buf: CARS.props[p.k], m: GFX.model(p.x, p.hop ? .7 * Math.sin(p.hop / .35 * 3.1) + .1 : w * .12, p.z, p.h, 0, 0, 1.05) }); };
+  const ped = p => { const w = Math.abs(Math.sin(G.t * 9 + p.ph)); items.push({ buf: CARS.props[p.k], m: GFX.model(p.x, p.hop ? .7 * Math.sin(p.hop / .35 * 3.1) + .1 : w * .12, p.z, p.h, 0, 0, 1.05) }); if (WX.st.rain > .25 && p.ph % 1 < .8) items.push({ buf: CARS.props['u' + p.k[1]], m: GFX.model(p.x, .1, p.z, p.h) }); };
   if (G.mode !== 'title' && G.p) {
     C(G.p); G.wrecks.forEach(c => C(c)); if (G.race) G.race.opp.forEach(c => near(c, 130) && C(c)); else { G.traffic.forEach(t => t.live && near(t, 110) && C(t)); } G.peds.forEach(p => p.live && near(p, 70) && ped(p));
     for (const b of G.bars) if (near(b, 100)) items.push({ buf: CARS.props.barrier, m: GFX.model(b.x, 0, b.z, b.v ? 0 : Math.PI / 2) });
@@ -197,15 +198,17 @@ function draw(dt) {
   const src = G.mode !== 'title' && G.p ? G.p : { x: cx, z: cz }, ls = lampN++ % 8 ? lampNear : lampNear = W.knock.filter(k => k.lx !== undefined && !k.down && Math.abs(k.lx - src.x) < 70 && Math.abs(k.lz - src.z) < 70).sort((a, b) => (a.lx - src.x) ** 2 + (a.lz - src.z) ** 2 - (b.lx - src.x) ** 2 - (b.lz - src.z) ** 2).slice(0, 6), lamps = new Float32Array(18); for (let i = 0; i < 6; i++) lamps.set(ls[i] ? [ls[i].lx, 6, ls[i].lz] : [src.x, -999, src.z], i * 3);
   const hp = G.p && G.mode !== 'title' && !G.p.roll ? [G.p.x + G.p.vx * ahead + Math.cos(G.p.h) * 2.2, G.p.y + .75, G.p.z + G.p.vz * ahead + Math.sin(G.p.h) * 2.2, 1] : [0, 0, 0, 0], hd = G.p ? [Math.cos(G.p.h), -.06, Math.sin(G.p.h)] : [1, 0, 0];
   const vis = W.chunks.filter(c => Math.hypot(c.x - cx, c.z - cz) < far + 40).sort((a, b) => Math.hypot(a.x - v.eye[0], a.z - v.eye[2]) - Math.hypot(b.x - v.eye[0], b.z - v.eye[2]));
+  GFX.setStyle(G.mode === 'title' || !G.S ? DAY.style(21.8) : WX.light(DAY.style(G.S.time)));
   G.view = { ...v, blobs, lamps, headP: hp, headD: hd, time: G.t, ground: vis.map(c => c.s), walls: vis.map(c => c.c), mirror: vis.filter(c => Math.hypot(c.x - cx, c.z - cz) < 125).map(c => c.c), glows: vis.map(c => c.g), items, glowItems: gl, dyn: dynB, skid: skidB }; GFX.render(G.view);
 }
 let acc = 0, last = 0, hudT = 0, skN = 0;
 function tick(dt) {
   G.t += dt;
   for (const q of G.puffs) { q.x += q.vx * dt; q.y = Math.max(.1, q.y + q.vy * dt); q.z += q.vz * dt; q.vx *= .96; q.vz *= .96; q.l -= dt; if (q.c === 0xffc531) q.vy -= 18 * dt; } G.puffs = G.puffs.filter(q => q.l > 0);
-  if (G.mode !== 'drive' && G.mode !== 'race') return; const p = G.p, R = G.race; const hold = R && (R.t < 0 || R.over);
+  if (G.mode !== 'drive' && G.mode !== 'race') return; G.S.time = (G.S.time + dt * DAY.RATE) % 24; WX.step(G.S, dt); const p = G.p, R = G.race; const hold = R && (R.t < 0 || R.over);
   { stepCar(p, hold ? { steer: 0, gas: 0, brake: R.over && speed(p) > 1 ? 1 : 0, hand: 0 } : G.inp, dt, true); collide(p); knockProps(dt); }
   if (p.slip > 4.5 && p.y < .1) { const F = [Math.cos(p.h), Math.sin(p.h)]; for (const o of [-.85, .85]) { const x = p.x - F[0] * 1.5 - F[1] * o, z = p.z - F[1] * 1.5 + F[0] * o; G.skids.push({ x, z, h: Math.atan2(p.vz, p.vx), l: speed(p) * dt * .62 + .1, k: skN++ }); } if (G.skids.length > 260) G.skids.splice(0, 2); skidDirty = true; if (Math.random() < .3) puff(p.x - F[0] * 2, .4, p.z - F[1] * 2, 0xe9ddf5, .9); }
+  if (WX.st.wet > .4 && p.y < .1 && speed(p) > 11 && Math.random() < .5 * WX.st.wet) { const f = [Math.cos(p.h), Math.sin(p.h)], o = Math.random() < .5 ? .8 : -.8; puff(p.x - f[0] * 2.2 - f[1] * o, .3, p.z - f[1] * 2.2 + f[0] * o, 0xd8e0ea, .55 + speed(p) * .012, .45); }
   if (p.cond < 40 && Math.random() < .12) puff(p.x + Math.cos(p.h) * 1.8, 1.2, p.z + Math.sin(p.h) * 1.8, 0x5a4a72, .9, 1);
   if (R) stepRace(dt); else { G.traffic.forEach(t => { stepTraffic(t, dt); if (t.live && Math.abs(t.x - p.x) < 7 && Math.abs(t.z - p.z) < 7) carCar(p, t); }); stepMission(dt); if (G.mode === 'drive') discover(); }
   G.peds.forEach(q => stepPed(q, dt));
@@ -214,7 +217,7 @@ function gpsTick() { if (G.mode !== 'drive') return; const M = G.mission; let t 
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000 || 0); last = now; UI.pad(); acc += dt; let n = 0; while (acc >= 1 / 60 && n++ < 6) { tick(1 / 60); acc -= 1 / 60; } if (n >= 6) acc = 0; ahead = (G.mode === 'drive' || G.mode === 'race') && !(G.race && G.race.t < 0) ? acc : 0;
   if (now - G.routeT > 400) { G.routeT = now; gpsTick(); } draw(dt); if (now - hudT > 66) { hudT = now; UI.update(); }
-  const live = G.mode === 'drive' || G.mode === 'race'; SND.engine(G.p ? speed(G.p) : 0, G.inp.gas, G.p ? Math.max(0, G.p.slip - 3) : 0, live); SND.tick(G.mode === 'race');
+  const live = G.mode === 'drive' || G.mode === 'race'; SND.engine(G.p ? speed(G.p) : 0, G.inp.gas, G.p ? Math.max(0, G.p.slip - 3) : 0, live); SND.tick(G.mode === 'race'); SND.rain(G.S && live ? WX.st.rain : 0);
   AUTO.step(dt);
 }
 // Automatic graphics: watch the real frame rate, then trade resolution first and effects second.
