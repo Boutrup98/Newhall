@@ -11,7 +11,14 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.10.2' }
-      - run: gradle assembleDebug
+      - run: gradle assembleDebug -PbuildNumber=${{ github.run_number }}
+      - name: Check the signing key and app id
+        run: |
+          T=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); A=app/build/outputs/apk/debug/app-debug.apk
+          $T/apksigner verify --print-certs $A | tee certs.txt
+          grep -qi "343411a5e9c6478913acac671d525adf045de9bc5b993ad9bcf3c28f5323c6cb" certs.txt
+          $T/aapt2 dump badging $A | head -1 | tee id.txt
+          grep -q "name='com.newhall.game.test' versionCode='${{ github.run_number }}'" id.txt
       - uses: actions/upload-artifact@v4
         with: { name: newhall-apk, path: app/build/outputs/apk/debug/app-debug.apk }
       - name: Publish test release

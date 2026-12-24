@@ -7,8 +7,21 @@ android {
         applicationId 'com.newhall.game'
         minSdk 26
         targetSdk 35
-        versionCode 3
-        versionName '0.3'
+        versionCode((findProperty('buildNumber') ?: '1').toInteger())
+        versionName '0.3.1'
+    }
+    // Test builds share one public key, so each installs over the last. It protects nothing:
+    // a store release needs its own private key that never enters this repository.
+    signingConfigs {
+        debug {
+            storeFile file('test-builds.jks')
+            storePassword 'android'
+            keyAlias 'newhall-test'
+            keyPassword 'android'
+        }
+    }
+    buildTypes {
+        debug { applicationIdSuffix '.test' }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
