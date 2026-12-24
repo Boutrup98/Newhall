@@ -57,7 +57,7 @@ h1,h2{font-weight:800;font-style:italic;line-height:1.05}
 #title p{margin:6px 0 18px;font-size:18px;font-weight:600;text-shadow:0 2px 8px #000}
 #panel.clear{background:linear-gradient(20deg,rgba(6,5,10,.82),transparent 62%)}
 .mapsheet{display:flex;gap:16px;justify-content:space-between}.mh{flex:1 1 130px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
-#map{flex:none;align-self:center;width:min(74%,calc((100dvh - 64px)*1.172));height:auto;border-radius:10px;display:block;background:var(--ink);touch-action:none}
+#map{flex:none;align-self:center;width:min(74%,calc((100dvh - 64px)*1.129));height:auto;border-radius:10px;display:block;background:var(--ink);touch-action:none}
 #boltbox{position:relative;width:min(520px,100%);height:min(45vh,300px);margin:auto;border-radius:12px;background:linear-gradient(160deg,#4a4c54,#25262c);touch-action:none}
 #boltbox svg{position:absolute;width:112px;height:112px;margin:-56px;touch-action:none}
 .timer{height:5px;border-radius:3px;margin:8px 0 12px;background:rgba(255,255,255,.14);overflow:hidden}.timer i{display:block;height:100%;background:var(--hot)}

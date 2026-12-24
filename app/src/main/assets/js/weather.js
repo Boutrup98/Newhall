@@ -20,7 +20,7 @@ const WX = (() => {
         S.sunC = S.sunC.map(v => v * (1 - .9 * c)); S.skyC = mix(S.skyC, g(sky), c * .85); S.horC = mix(S.horC, g(lum(S.horC) * .74), c * .85); S.gndC = mix(S.gndC, g(lum(S.gndC) * .8), c * .7); S.fogC = mix(S.fogC, g(lum(S.fogC) * .66), c * .85);
         S.fogD *= 1 - .3 * c - .12 * st.rain; S.emis = Math.max(S.emis, S.emis + (.95 - S.emis) * c); S.winLit = Math.max(S.winLit, S.winLit + (.5 - S.winLit) * c); S.lampC = S.lampC.map((v, i) => Math.max(v, v + ([.75, .37, .16][i] - v) * c)); S.expo *= 1 + .16 * c; S.bloom += .1 * c; S.sat *= 1 - .06 * c;
       }
-      S.wet = Math.max(S.wet, st.wet); S.rain = st.rain; return S;
+      S.wet = st.wet < .02 ? 0 : st.wet; S.rain = st.rain; return S;
     }
   };
 })();

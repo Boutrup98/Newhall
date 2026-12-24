@@ -99,13 +99,14 @@ const GFX = (() => {
     #ifndef REFL
     if(m==0||m==4) col*=.8+.35*fbm(vW.xz*1.3+vW.y);
     #ifdef GROUND
+    if(m==15){ float k=smoothstep(110.,40.,D), a=abs(fract(vU.y/1.25)-.5); col=mix(vec3(dot(col,vec3(.3,.6,.1))),col,.72); col*=(.48+.45*fbm(vW.xz*.35))*(1.-.3*k*smoothstep(.2,.42,a)); }
     bool grass=m==4&&vC.g>vC.r+.05&&vC.g>vC.b+.08; if(grass){ col=mix(vec3(dot(col,vec3(.3,.6,.1))),col,.72)*(.62+.6*fbm(vW.xz*.5)); }
-    if(m==4&&!grass&&vW.y>.1&&vW.y<.2&&mx-mn<.27&&mx<.72){ vec2 q=abs(fract(vW.xz/2.)-.5); float w=clamp(D/900.,.008,.03); if(max(q.x,q.y)>.5-w) col*=.62; col*=.92+.16*hash(floor(vW.xz/2.)); col*=1.-.25*smoothstep(.62,.7,fbm(vW.xz*.4)); }
-    if(m==4&&vW.y<.05) col*=.55+.5*smoothstep(.35,.6,fbm(vW.xz*1.8));
+    if(m==4&&!grass&&(vW.y>.1||vW.y<-.03)&&vW.y<.2&&mx-mn<.27&&mx<.72){ vec2 q=abs(fract(vW.xz/2.)-.5); float w=clamp(D/900.,.008,.03); if(max(q.x,q.y)>.5-w) col*=.62; col*=.92+.16*hash(floor(vW.xz/2.)); col*=1.-.25*smoothstep(.62,.7,fbm(vW.xz*.4)); }
+    if(m==4&&!grass&&vW.y>.01&&vW.y<.05) col*=.55+.5*smoothstep(.35,.6,fbm(vW.xz*1.8));
     
-    if(m==8){ float n=fbm(vW.xz*.22), g=hash(floor(vW.xz*14.)); col=vec3(.052,.052,.055)*(.72+.6*n)*(.85+.3*g*(1.-smoothstep(20.,60.,D))); if(hash(floor(vW.xz/vec2(9.,7.)))>.86) col*=.7; mir=wet*(.25+.75*smoothstep(.42,.6,fbm(vW.xz*.13+4.))); }
+    if(m==8){ float n=fbm(vW.xz*.22), g=hash(floor(vW.xz*14.)); col=vec3(.052,.052,.055)*(.72+.6*n)*(.85+.3*g*(1.-smoothstep(20.,60.,D))); mir=wet*(.25+.75*smoothstep(.42,.6,fbm(vW.xz*.13+4.))); }
     if(m==4) mir=grass?0.:wet*.35;
-    if(m==4||m==8) col*=1.-.38*wet*(m==8?.6:1.);
+    if(m==4||m==8||m==15) col*=1.-.38*wet*(m==8?.6:1.);
     if(m==7){ vec2 p=vW.xz; vec2 dn=vec2(ns(p*.5+time)-ns(p*.5+time+vec2(.4,0.)),ns(p*.5-time)-ns(p*.5-time+vec2(0.,.4)))+.5*vec2(ns(p*1.7+time)-ns(p*1.7+time+.3),ns(p*1.6-time*1.2)-ns(p*1.6-time*1.2+.3)); N=normalize(vec3(dn.x*.45,1.,dn.y*.45)); col=vec3(.012,.05,.06); vec3 R=reflect(-V,N); R.y=abs(R.y)+.12; E=env(R)*(.06+.94*pow(1.-max(dot(N,V),0.),4.)); E=min(E,skyC*.5+lampC*.14+.03)*(1.+.25*rain); }
     #endif
     #endif
@@ -217,6 +218,7 @@ const GFX = (() => {
       const n = this.n = arr.length / STRIDE, ab = new ArrayBuffer(n * 36), f = new Float32Array(ab), i8 = new Int8Array(ab), u8 = new Uint8Array(ab);
       for (let i = 0, a = 0, w = 0, b = 0; i < n; i++, a += STRIDE, w += 9, b += 36) { f[w] = arr[a]; f[w + 1] = arr[a + 1]; f[w + 2] = arr[a + 2]; for (let k = 0; k < 3; k++) { i8[b + 12 + k] = Math.round(arr[a + 3 + k] * 127); u8[b + 16 + k] = Math.round(arr[a + 6 + k] * 255); } u8[b + 19] = arr[a + 9]; f[w + 5] = arr[a + 10]; f[w + 6] = arr[a + 11]; f[w + 7] = arr[a + 12]; f[w + 8] = arr[a + 13]; }
       gl.bindBuffer(gl.ARRAY_BUFFER, this.b); gl.bufferData(gl.ARRAY_BUFFER, ab, this.dyn ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW); }
+    free() { gl.deleteBuffer(this.b); gl.deleteVertexArray(this.vao); this.n = 0; }
     draw() { if (!this.n) return; gl.bindVertexArray(this.vao); gl.drawArrays(gl.TRIANGLES, 0, this.n); }
   }
   // Matrices ----------------------------------------------------------------
@@ -281,12 +283,12 @@ const GFX = (() => {
     resize(); const w = canvas.width, h = canvas.height, S = style; if (!T || T.w !== w || T.h !== h || T.tier !== tier) targets(w, h);
     const VP = viewProj(s.eye, s.at, s.up || [0, 1, 0], s.fov, w / h), L = norm(S.sun), F = s.focus || s.at, wet = T.m ? S.wet : 0; let U;
     const use = (pr, vp) => { U = pr; gl.useProgram(U.p); gl.uniform1i(U.tex, 0); gl.uniform1i(U.refl, 1); gl.uniform1i(U.noi, 2); gl.uniform1i(U.shad, 6); for (const k of ['sunC', 'skyC', 'horC', 'gndC', 'fogC', 'lampC']) gl.uniform3fv(U[k], S[k]); gl.uniform3fv(U.sunD, L); for (const k of ['emis', 'winLit', 'fogD']) gl.uniform1f(U[k], S[k]); gl.uniform1f(U.time, s.time); gl.uniform3fv(U.eye, s.eye); gl.uniform3fv(U.focus, F); gl.uniform1f(U.wet, wet); gl.uniform1f(U.rain, S.rain || 0); gl.uniform2f(U.res, w, h); gl.uniform3fv(U.lamps, s.lamps || NOLAMP); gl.uniform4fv(U.headP, s.headP ? [s.headP[0], s.headP[1], s.headP[2], s.headP[3] * Math.min(1, S.emis / 1.5)] : [0, 0, 0, 0]); gl.uniform3fv(U.headD, s.headD || [1, 0, 0]); gl.uniformMatrix4fv(U.VP, false, vp); gl.uniformMatrix4fv(U.M, false, I); gl.uniform3f(U.tint, 1, 1, 1); };
-    const world = a => { for (const b of a) b.draw(); }, items = f => { for (const it of s.items) if (!f || it.mirror) { gl.uniformMatrix4fv(U.M, false, it.m); gl.uniform3fv(U.tint, it.tint || WHITE); (f && it.lo || it.buf).draw(); } gl.uniformMatrix4fv(U.M, false, I); gl.uniform3f(U.tint, 1, 1, 1); };
+    const world = a => { for (const b of a) b.draw(); }, items = f => { for (const it of s.items) if (f === 2 ? !it.noShadow : !f || it.mirror) { gl.uniformMatrix4fv(U.M, false, it.m); gl.uniform3fv(U.tint, it.tint || WHITE); (f === true && it.lo || it.buf).draw(); } gl.uniformMatrix4fv(U.M, false, I); gl.uniform3f(U.tint, 1, 1, 1); };
     const clear = () => { gl.clearColor(...S.fogC, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); };
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.depthMask(true); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
     // sun shadows: red = buildings and trees, green = cars and street furniture
     gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindFramebuffer(gl.FRAMEBUFFER, T.sh.f); gl.viewport(0, 0, T.sh.w, T.sh.h); gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT);
-    if (S.shadow) { gl.disable(gl.DEPTH_TEST); use(PR.shadow, VP); gl.colorMask(true, false, false, false); world(s.walls); gl.colorMask(false, true, false, false); items(); gl.colorMask(true, true, true, true); gl.enable(gl.DEPTH_TEST); }
+    if (S.shadow) { gl.disable(gl.DEPTH_TEST); use(PR.shadow, VP); gl.colorMask(true, false, false, false); world(s.walls); gl.colorMask(false, true, false, false); items(2); gl.colorMask(true, true, true, true); gl.enable(gl.DEPTH_TEST); }
     gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, T.sh.t); gl.activeTexture(gl.TEXTURE0);
     if (wet) { gl.bindFramebuffer(gl.FRAMEBUFFER, T.m.f); gl.viewport(0, 0, T.m.w, T.m.h); clear(); use(PR.refl, mul(VP, new Float32Array([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]))); world(s.mirror); items(true); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.m.t); gl.activeTexture(gl.TEXTURE0); }
     // nearest things first, so hidden pixels are never shaded
