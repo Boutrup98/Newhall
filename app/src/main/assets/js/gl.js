@@ -12,7 +12,7 @@ const GFX = (() => {
   uniform vec3 sunD;
   #endif
   #ifdef ITEM
-  uniform sampler2D shad; out float vS;
+  uniform sampler2D shad; out float vS; out vec3 vO, vK;
   #endif
   out vec3 vW, vN; out vec4 vC; out vec2 vU; out vec2 vD;
   void main(){
@@ -22,7 +22,7 @@ const GFX = (() => {
     w.xz-=sunD.xz/max(sunD.y,.3)*max(w.y-.1,0.); w.y=.1; // flatten everything onto the street, along the sunlight
     #endif
     #ifdef ITEM
-    vec4 g=VP*vec4(M[3].x,.1,M[3].z,1.); vec2 su=g.xy/g.w*.5+.5; vS=su.x<0.||su.y<0.||su.x>1.||su.y>1.?1.:textureLod(shad,su,0.).r; // is this car in a building's shadow?
+    vec4 g=VP*vec4(M[3].x,.1,M[3].z,1.); vec2 su=g.xy/g.w*.5+.5; vS=su.x<0.||su.y<0.||su.x>1.||su.y>1.?1.:textureLod(shad,su,0.).r; vO=p; vK=n; // is this car in a building's shadow?
     #endif
     vW=w.xyz; vN=mat3(M)*n; vC=vec4(c.rgb,c.a*255.); vU=uv; vD=d; gl_Position=VP*w;
     #ifdef REFL
@@ -42,7 +42,19 @@ const GFX = (() => {
   uniform sampler2D shad;
   #endif
   #ifdef ITEM
-  in float vS;
+  in float vS; in vec3 vO, vK; uniform vec4 lvA; uniform vec3 lvC;
+  float band(float v,float a,float b){ float e=fwidth(v)*.7+1e-4; return smoothstep(a-e,a+e,v)*smoothstep(b+e,b-e,v); }
+  // patterns on the paint. lvA: kind, half length, half width, height of the shoulder.
+  vec3 livery(vec3 col){
+    int t=int(lvA.x+.5); float x=vO.x, y=vO.y, z=vO.z, c=z/lvA.z, ac=abs(c), sh=lvA.w; vec3 n=normalize(vK), C=pow(lvC,vec3(2.2))*.8; bool side=abs(n.z)>.62;
+    float k=0.;
+    if(t==1) k=band(ac,.09,.33);
+    if(t==2) k=side?0.:max(band(c,-.62,-.27),band(c,-.21,-.16));
+    if(t==3) k=side?max(band(y,sh-.2,sh-.06),band(y,sh-.26,sh-.235)):n.y>.5?max(band(ac,.6,.7),band(ac,.54,.565)):0.;
+    if(t==4) k=side?smoothstep(-.006,.006,y-sh-.17):max(smoothstep(.5,.56,n.y),smoothstep(-.006,.006,y-sh-.17));
+    if(t==5){ float u=side?x-(y-sh-.3)*.75+lvA.z*.55:x+abs(z)*.55; u+=lvA.y*.16; k=max(band(u,-1.15,-.5),max(band(u,-.3,-.08),band(u,.08,.15))); }
+    if(t==6){ vec2 q=(side?vec2(x,y):vec2(x,abs(n.x)>.7?y:z))/.2, i=floor(q), f=abs(fract(q)-.5); float g=clamp((lvA.y*.12-(i.x+.5)*.2)/(lvA.y*.75),0.,1.), e=fwidth(q.x)+fwidth(q.y); k=mod(i.x+i.y,2.)<.5?smoothstep(e*.5,-e*.5,max(f.x,f.y)-.52*sqrt(g)):0.; if(g<=0.) k=0.; }
+    return mix(col,C,k); }
   #endif
   uniform sampler2D tex, refl, noi;
   float hash(vec2 p){ p=fract(p*vec2(123.34,345.45)); p+=dot(p,p+34.345); return fract(p.x*p.y); }
@@ -87,6 +99,9 @@ const GFX = (() => {
     #endif
     vec3 N=normalize(vN), V=normalize(eye-vW); if(m==11&&dot(N,V)<0.) N=-N;
     if(m==3) col=pow(tint,vec3(2.2))*vC.rgb*.8;
+    #ifdef ITEM
+    if(m==3&&lvA.x>.5) col=livery(col);
+    #endif
     float mx=max(vC.r,max(vC.g,vC.b)), mn=min(vC.r,min(vC.g,vC.b)); if((m==4||m==0||m==8)&&mx-mn<.27&&vC.b>=vC.g) col=vec3(dot(col,vec3(.3,.5,.2)))*vec3(1.02,1.,.95);
     if(m==0) col=mix(vec3(dot(col,vec3(.3,.6,.1))),col,.5);
     float rough=.9, f0=.02, em=0.; vec3 E=vec3(0.); float ao=1.;
@@ -196,7 +211,7 @@ const GFX = (() => {
     float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,g.z); vec2 q=u-.5; c*=1.-dot(q,q)*.75; c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.2)))*43758.5)-.5)*.022; o=vec4(c,1.);
   }`;
   const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(x)); return x; };
-  const NAMES = ['VP', 'M', 'time', 'eye', 'focus', 'tint', 'tex', 'noi', 'wet', 'rain', 'emis', 'winLit', 'fogD', 'sunD', 'sunC', 'skyC', 'horC', 'gndC', 'fogC', 'lampC', 'res', 'refl', 'headP', 'headD', 'shad'];
+  const NAMES = ['VP', 'M', 'time', 'eye', 'focus', 'tint', 'tex', 'noi', 'wet', 'rain', 'emis', 'winLit', 'fogD', 'sunD', 'sunC', 'skyC', 'horC', 'gndC', 'fogC', 'lampC', 'res', 'refl', 'headP', 'headD', 'shad', 'lvA', 'lvC'];
   // One source, several small programs: only the ones that need it pay for discard, sky or reflections.
   const make = defs => { const p = gl.createProgram(), H = '#version 300 es\n' + defs.map(d => `#define ${d}\n`).join('') + (defs.includes('REFL') ? '#define BRICK false\n' : '#define BRICK true\n'); gl.attachShader(p, sh(gl.VERTEX_SHADER, H + VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, H + FS)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p)); const U = { p }; for (const k of NAMES) U[k] = gl.getUniformLocation(p, k); U.lamps = gl.getUniformLocation(p, 'lamps[0]'); return U; };
   const PR = { item: make(['ITEM']), wall: make(['WALL']), cut: make(['WALL', 'CUT']), ground: make(['GROUND']), soft: make(['GROUND', 'SOFT']), refl: make(['REFL', 'WALL']), blend: make(['BLEND']), sky: make(['SKY']), studio: make(['ITEM', 'STUDIO']), glass: make(['BLEND', 'STUDIO']), shadow: make(['SHADOW']) };
@@ -323,7 +338,7 @@ const GFX = (() => {
     resize(); const w = canvas.width, h = canvas.height, S = style; if (!T || T.w !== w || T.h !== h || T.tier !== tier) targets(w, h);
     const VP = viewProj(s.eye, s.at, s.up || [0, 1, 0], s.fov, w / h), L = norm(S.sun), F = s.focus || s.at, wet = T.m ? S.wet : 0; let U;
     const use = (pr, vp) => { U = pr; gl.useProgram(U.p); gl.uniform1i(U.tex, 0); gl.uniform1i(U.refl, 1); gl.uniform1i(U.noi, 2); gl.uniform1i(U.shad, 6); for (const k of ['sunC', 'skyC', 'horC', 'gndC', 'fogC', 'lampC']) gl.uniform3fv(U[k], S[k]); gl.uniform3fv(U.sunD, L); for (const k of ['emis', 'winLit', 'fogD']) gl.uniform1f(U[k], S[k]); gl.uniform1f(U.time, s.time); gl.uniform3fv(U.eye, s.eye); gl.uniform3fv(U.focus, F); gl.uniform1f(U.wet, wet); gl.uniform1f(U.rain, S.rain || 0); gl.uniform2f(U.res, w, h); gl.uniform3fv(U.lamps, s.lamps || NOLAMP); gl.uniform4fv(U.headP, s.headP ? [s.headP[0], s.headP[1], s.headP[2], s.headP[3] * Math.min(1, S.emis / 1.5)] : [0, 0, 0, 0]); gl.uniform3fv(U.headD, s.headD || [1, 0, 0]); gl.uniformMatrix4fv(U.VP, false, vp); gl.uniformMatrix4fv(U.M, false, I); gl.uniform3f(U.tint, 1, 1, 1); };
-    const world = a => { for (const b of a) b.draw(); }, items = f => { for (const it of s.items) if (f === 2 ? !it.noShadow : !f || it.mirror) { gl.uniformMatrix4fv(U.M, false, it.m); gl.uniform3fv(U.tint, it.tint || WHITE); (f === true && it.lo || it.buf).draw(); } gl.uniformMatrix4fv(U.M, false, I); gl.uniform3f(U.tint, 1, 1, 1); };
+    const world = a => { for (const b of a) b.draw(); }, items = f => { for (const it of s.items) if (f === 2 ? !it.noShadow : !f || it.mirror) { gl.uniformMatrix4fv(U.M, false, it.m); gl.uniform3fv(U.tint, it.tint || WHITE); if (U.lvA) { const v = it.lv; if (v) { gl.uniform4fv(U.lvA, v.a); gl.uniform3fv(U.lvC, v.c); } else gl.uniform4f(U.lvA, 0, 0, 0, 0); } (f === true && it.lo || it.buf).draw(); } gl.uniformMatrix4fv(U.M, false, I); gl.uniform3f(U.tint, 1, 1, 1); };
     const clear = () => { gl.clearColor(...S.fogC, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); };
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.depthMask(true); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
     // sun shadows: red = buildings and trees, green = cars and street furniture

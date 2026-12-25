@@ -31,16 +31,25 @@ const CARS = (() => {
     ring(0, .17, .15, .13, c, 24); ring(.17, .2, .13, .02, c, 24); ring(0, .075, .16, .155, D, 16, 21); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU, x = Math.cos(a) * .125, y = Math.sin(a) * .125; for (let j = 0; j < 6; j++) { const q = b => [x + Math.cos(b) * .02, y + Math.sin(b) * .02, .155]; tri([x, y, .16], q(j * 1.0472), q((j + 1) * 1.0472), [0, 0, 1], 0, 0, D, 21); } }
   }
   // Three versions of each car: '-lo' for traffic, a finer one for the car you drive, and the best one with glass and an interior for the garage
-  const size = {}, best = {}, busy = {}, keep = 5, fine = (k, b) => Object.defineProperty(buf, k, { value: b, configurable: true });
-  const fetch = (k, hi) => { const id = k + (hi ? '+' : ''); if (busy[id] || (hi ? best[k] : ready(k))) return; busy[id] = 1; MODELS.later(k, hi, q => { delete busy[id]; if (!hi) { if (!ready(k)) fine(k, new GFX.Buf(q.mesh)); return; } Object.keys(best).slice(0, 1 - keep).forEach(o => { best[o].body.free(); best[o].glass.free(); delete best[o]; }); best[k] = { body: new GFX.Buf(q.mesh), glass: new GFX.Buf(q.glass) }; }); };
+  const size = {}, best = {}, mid = {}, busy = {}, keep = 5, fine = (k, b) => Object.defineProperty(buf, k, { value: b, configurable: true });
+  const fetch = (k, hi) => { const id = k + (hi ? '+' : ''); if (busy[id] || (hi ? best[k] : ready(k))) return; busy[id] = 1; MODELS.later(k, hi, q => { delete busy[id]; if (!hi) { if (!ready(k)) { fine(k, new GFX.Buf(q.mesh)); mid[k] = new GFX.Buf(q.wing); } return; } Object.keys(best).slice(0, 1 - keep).forEach(o => { best[o].body.free(); best[o].glass.free(); best[o].wing.free(); delete best[o]; }); best[k] = { body: new GFX.Buf(q.mesh), glass: new GFX.Buf(q.glass), wing: new GFX.Buf(q.wing) }; }); };
   const ready = k => !!Object.getOwnPropertyDescriptor(buf, k).value, show = k => { if (!best[k]) fetch(k, true); return best[k]; };
   const cached = (k, f) => { if (!rimCache[k]) { const m = new GFX.Mesh(); f(m); rimCache[k] = m.build(); } return rimCache[k]; };
   const rims = (b, t = 0) => cached(b + t, m => { for (const [x, y, z, s] of hub[b]) rim(m, t, x, y, z, y * .74, s); });
 
+  // What is on the boot lid: 0 is what the car came with, 1 nothing
+  const SPOILERS = [{ name: 'Standard', price: 200 }, { name: 'None', price: 200 }, { name: 'Lip', price: 400 }, { name: 'Ducktail', price: 700 }, { name: 'Street wing', price: 900 }, { name: 'GT wing', price: 1500 }];
+  const spoiler = (k, t = 0, hi) => t === 1 ? null : t ? cached(k + 's' + t + (hi ? '+' : ''), m => m.v = MODELS.spoiler(k, t, hi).v) : hi && best[k] ? best[k].wing : mid[k] || null;
+  // The spoilers for a car from none to the highest; the one it came with (0) goes in where its height belongs
+  const byHeight = k => { const top = t => { const v = MODELS.spoiler(k, t).v; let y = 0; for (let i = 1; i < v.length; i += 14) y = Math.max(y, v[i]); return y; }, o = [2, 3, 4, 5], n = o.filter(t => top(t) < size[k].rise).length; o.splice(n, 0, 0); return [1, ...o]; };
+  // Patterns on the paint, drawn by the renderer from where a point is on the car. A pattern in the colour of the car itself would not show, so it turns black or white
+  const LIVERIES = [{ name: 'None', price: 0 }, { name: 'Twin stripes', price: 400 }, { name: 'Offset stripe', price: 400 }, { name: 'Side stripes', price: 500 }, { name: 'Two-tone', price: 700 }, { name: 'Slash', price: 700 }, { name: 'Checkers', price: 800 }];
+  const contrast = p => p === 4 || p === 1 ? 7 : 4, second = (paint, col) => col == null || col === paint ? contrast(paint) : col;
+  const livery = (k, t, paint, col) => { if (!t) return null; const s = MODELS.SPEC[k]; return { a: [t, s.L / 2, s.W / 2, s.sh], c: GFX.hex(paints[second(paint, col)]) }; };
   const buf = {}, SC = 1.08;
   const props = {};
   function init() {
-    for (const { k } of MODELS.list) { const q = MODELS.build(k, 1); hub[k] = q.hubs; size[k] = q.half; buf[k + '-lo'] = q.mesh.build(); Object.defineProperty(buf, k, { configurable: true, get() { const b = MODELS.build(k).mesh.build(); fine(k, b); return b; } }); }
+    for (const { k } of MODELS.list) { const q = MODELS.build(k, 1); hub[k] = q.hubs; size[k] = q.half; buf[k + '-lo'] = q.mesh.build(); Object.defineProperty(buf, k, { configurable: true, get() { const q = MODELS.build(k), b = q.mesh.build(); mid[k] = q.wing.build(); fine(k, b); return b; } }); }
     const mk = f => { const m = new GFX.Mesh(); f(m); return m.build(); };
     props.lamp = mk(m => { m.box(0, 0, 0, .16, 6.2, .16, 0x26262a); m.box(1, 6.1, 0, 2.2, .1, .1, 0x26262a); m.box(1.9, 6.02, 0, .7, .09, .26, 0xffd9a0, 2); });
     props.bin = mk(m => { m.fr(-.45, .45, -.45, .45, 0, -.55, .55, -.55, .55, 1.2, 0x2c3a34); m.box(0, 1.2, 0, 1.2, .1, 1.2, 0x1d2622); });
@@ -62,7 +71,7 @@ const CARS = (() => {
       for (const x of [-.5, .5]) for (let i = 0; i < 9; i++) m.box(x * (1 - i / 8), .95 + i * .11, 0, .07, .1, .05, 0x3a3d42); for (let y = 1.95; y < 7; y += .16) m.box(0, y, 0, (y * 6.25 | 0) & 1 ? .09 : .04, .15, (y * 6.25 | 0) & 1 ? .04 : .09, 0x4a4e54); m.box(0, 1.8, 0, .16, .2, .1, 0xc08a1a);
     });
     props.tools = mk(m => { m.box(0, 0, 0, 1.15, .42, .55, 0x8a0f0a); m.box(0, .42, 0, 1.2, .06, .6, 0x5c0a07); m.box(0, .48, 0, .6, .12, .05, 0x2a2c30); m.box(0, .58, 0, .62, .05, .08, 0x2a2c30); for (const x of [-.35, .35]) m.box(x, .26, .29, .16, .12, .04, 0x8a9096); m.box(-.2, 0, .55, .9, .05, .1, 0x7d8389); m.box(.3, 0, .55, .2, .06, .22, 0x7d8389); m.box(-.68, 0, .55, .18, .06, .2, 0x7d8389); });
-    CARS.at = k => { const z = size[k]; return { wx: z.wx * SC, wz: z.wz * SC, hood: z.hood * SC, half: z.L / 2 * SC }; }; // where wheels and bonnet are
+    CARS.at = k => { const z = size[k]; return { wx: z.wx * SC, wz: z.wz * SC, hood: z.hood * SC, half: z.L / 2 * SC, high: z.high }; }; // where wheels and bonnet are
     props.pillar = mk(m => m.box(0, 0, 0, .7, 7, .7, 0xffffff, 2));
     // what carries the accent colour: the marker arrow, the turntable and the race gates
     CARS.accent = (hex, HOT) => {
@@ -83,5 +92,5 @@ const CARS = (() => {
     for (let i = 0; i < v.length; i++) mesh.v.push(v[i]);
     return mesh;
   }
-  return { list, BEST, forSale, paints, PAINT, RIMS, rims, show, fetch, ready, rimMesh: rim, buf, props, init, bake, SC };
+  return { SPOILERS, spoiler, byHeight, LIVERIES, livery, second, list, BEST, forSale, paints, PAINT, RIMS, rims, show, fetch, ready, rimMesh: rim, buf, props, init, bake, SC };
 })();
