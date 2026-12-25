@@ -15,6 +15,7 @@ const UI = (() => {
   const lines = f => document.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { SND.start(); SND.fx('tap'); f(+b.dataset.i); });
   const purse = () => `<div class="purse">${money(G.S.money)}</div>`, found = () => Math.round(G.S.edges.length / W.edges.length * 100) + '%';
   let desk = false; // true while the car system is used on the computer at home
+  const go = () => api.fade(() => { close(); driveOut(); }); // out of the garage at home
   const leave = () => desk ? api.home() : close();
   const close = () => { desk = false; $('panel').hidden = true; $('panel').innerHTML = ''; back = null; redraw = null; G.show = null; G.flat = false; if (G.mode === 'menu') { G.mode = G.race ? 'race' : 'drive'; api.hud(true); } };
   const on = (id, f) => { const e = $(id); if (e) e.onclick = () => { SND.start(); SND.fx('tap'); f(e); }; };
@@ -64,7 +65,7 @@ const UI = (() => {
   const ray = [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4, c = Math.cos(a), s = Math.sin(a), n = v => v.toFixed(1); return `M${n(12 + c * 7.6)} ${n(12 + s * 7.6)}L${n(12 + c * 10)} ${n(12 + s * 10)}`; }).join(''), CLOUD = 'M7 15a4.5 4.5 0 0 1 .4-9 5.5 5.5 0 0 1 10.5 1.6A3.8 3.8 0 0 1 17.5 15z';
   const sky = n => { const k = n.toLowerCase(), g = /rain/.test(k) ? `<path d="${CLOUD}"/><path class="l" d="M8 18l-1 3M12.5 18l-1 3M17 18l-1 3"/>` : /cloud|overcast/.test(k) ? `<path d="${CLOUD}" transform="translate(0 2)"/>` : /clear/.test(k) ? '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>' : `<circle cx="12" cy="12" r="4.6"/><path class="l" d="${ray}"/>`; return `<svg viewBox="0 0 24 24" aria-hidden="true">${g}</svg>${esc(n)}`; };
   const signal = () => { const d = Math.hypot(G.p.x - 2000, G.p.z - 1350), n = d < 700 ? 4 : d < 1050 ? 3 : d < 1450 ? 2 : 1; return `<svg class="sig" viewBox="0 0 22 16" role="img" aria-label="Signal ${n} of 4">${[0, 1, 2, 3].map(i => `<rect x="${i * 6}" y="${(11 - i * 3.6).toFixed(1)}" width="4" height="${(5 + i * 3.6).toFixed(1)}" rx="1"${i < n ? '' : ' opacity=".28"'}/>`).join('')}</svg>`; };
-  const status = () => `${AUTO.avg ? Math.round(1 / AUTO.avg) + ' frames per second, g' : 'G'}raphics ${['low', 'medium', 'high'][GFX.getTier()]} ${Math.round(GFX.getQuality() * 100)}%, version 0.11`;
+  const status = () => `${AUTO.avg ? Math.round(1 / AUTO.avg) + ' frames per second, g' : 'G'}raphics ${['low', 'medium', 'high'][GFX.getTier()]} ${Math.round(GFX.getQuality() * 100)}%, version 0.12`;
   const GEAR = '<circle class="l" cx="12" cy="12" r="5"/><path class="l" d="' + [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = (i + .5) * Math.PI / 4, c = Math.cos(a), s = Math.sin(a), n = v => v.toFixed(1); return `M${n(12 + c * 5.4)} ${n(12 + s * 5.4)}L${n(12 + c * 9)} ${n(12 + s * 9)}`; }).join('') + '"/>';
   const topBar = (shut, app, gps = 1) => `${app ? '<button class="round" id="bk" aria-label="Back to the car screen"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M15 9H3M8 4L3 9l5 5"/></svg></button>' : ''}<div id="tb"><div><b>${DAY.text(G.S.time)}</b><span>${sky(WX.name(G.S.time))}</span></div>${gps ? `<span>GPS${signal()}</span>` : ''}</div>${shut ? `<button class="round" id="x" aria-label="${shut}"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3l12 12M15 3L3 15"/></svg></button>` : ''}`;
   function plan(c, fit, route) { // the box fit = [x0, z0, x1, z1] fills the free area beside the menu
@@ -89,11 +90,13 @@ const UI = (() => {
       addEventListener('contextmenu', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
       addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (/^(Arrow|Space)/.test(e.code) && $('panel').hidden) e.preventDefault(); if (!e.repeat) { if (e.code === 'Escape') api.back(); if (e.code === 'KeyM' && G.mode === 'drive') api.map(); if (e.code === 'KeyE' || e.code === 'Enter') { if (ctxF && !$('ctx').hidden) ctxF(); } } keys[e.code] = 1; });
       addEventListener('keyup', e => keys[e.code] = 0); addEventListener('blur', () => { keys = {}; Object.assign(ptr, { s: 0, gas: 0, brake: 0, hand: 0 }); });
+      $('bars2').onpointerdown = () => endScene();
       document.addEventListener('visibilitychange', () => { if (document.hidden) { SND.hush(); if (G.mode === 'drive' || G.mode === 'race') api.pause(); } else SND.wake(); });
       on('ctx', () => ctxF && ctxF()); on('mapBtn', () => !G.race && api.map()); on('carBtn', () => !G.race && api.car()); on('pauseBtn', () => api.pause());
     },
     pad() { const k = (a, b) => keys[a] || keys[b] ? 1 : 0; let s = ptr.s + k('ArrowRight', 'KeyD') - k('ArrowLeft', 'KeyA'); s = clamp(s, -1, 1); const i = G.inp; i.steer = Math.sign(s) * Math.abs(s) ** 1.25; i.gas = ptr.gas || k('ArrowUp', 'KeyW'); i.brake = ptr.brake || k('ArrowDown', 'KeyS'); i.hand = ptr.hand || k('Space', 'ShiftLeft'); $('knob').style.transform = `translateX(${s * unit * 4.6}px)`; },
     hud(v) { $('hud').hidden = !v; },
+    scene(v) { $('bars2').className = v ? 'on' : ''; api.hud(!v); },
     update() {
       if ($('hud').hidden || !G.p || !G.S) return; const S = G.S, p = G.p, M = G.mission, R = G.race; mini(); put('cash', money(S.money)); $('carBtn').hidden = !!R;
       const v = Math.round(speed(p) * 4); put('kmh', v); $('speed').querySelector('.r1').style.strokeDasharray = Math.min(100, v / 2.2) + ' 200'; const c = $('cond'); c.firstElementChild.style.width = p.cond + '%'; c.classList.toggle('low', p.cond < 35);
@@ -119,7 +122,7 @@ const UI = (() => {
       desk = false; G.mode = 'title'; const s = G.load(); panel(`<div id="title"><h1>Newhall</h1><p>Open-city driving</p><div class="acts">${s ? '<button class="btn" id="cont">Continue</button>' : ''}<button class="btn ${s ? 'alt' : ''}" id="new">New game</button></div></div>`, 'title'); on('new', () => api.fade(newGame)); on('cont', () => api.fade(resume)); back = null;
     },
     result(t, rows, cb) { open(purse() + side('<small>Newhall</small>', t, '', `<div class="list">${rows.map(([a, b]) => `<div class="kv"><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join('')}</div>`, btn('ok', 'Keep driving')), '', () => { close(); cb && cb(); }); on('ok', () => back()); },
-    help() { setTimeout(() => api.toast('Steer left, pedals right', 'Let go of the wheel and the car lines up with the road'), 500); setTimeout(() => G.mode === 'drive' && api.toast('The city is yours', 'Tap the small map to find races, the garage and your home'), 5200); },
+    help() { setTimeout(() => api.toast('Steer left, pedals right', 'Let go of the wheel and the car lines up with the road'), 3600); setTimeout(() => G.mode === 'drive' && api.toast('The city is yours', 'Tap the small map to find races, the garage and your home'), 8600); },
     garage(tab = 'jobs', sel = 0) {
       const S = G.S, c = S.cars[S.cur], C = CARS.list[c.k]; park(); const kmh = q => Math.round(q.top * 4 * (q === C ? 1 + .05 * (c.eng || 0) : 1)) + ' km/h', leave = () => { G.p.cond = c.cond; close(); };
       const tabs = `<div class="tabs">${[['jobs', 'Jobs'], ['shop', 'Workshop'], ['cars', 'Cars']].map(([k, n]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('')}</div>`, re = () => { const p = G.p; G.p = ownCar(p.x, p.z, p.h); G.save(); SND.fx('cash'); }, base = { tabs, leave, pick: i => api.garage(tab, i), sel };
@@ -145,11 +148,11 @@ const UI = (() => {
       on('door', api.out); on('desk', () => { desk = true; api.car(); }); on('couch', () => api.fade(() => { S.time = DAY.isDay(h) ? 22 : 7; G.save(); api.home(); })); // by day you sleep until night, by night until morning
     },
     // On the way out you choose a car, if you have more than one
-    out() { if (G.S.cars.length < 2) close(); else { desk = false; api.cars(); } },
+    out() { if (G.S.cars.length < 2) go(); else { desk = false; api.cars(); } },
     cars(sel = G.S.cur) {
       const S = G.S, c = S.cars[sel], C = CARS.list[c.k];
       bay({ tab: 'Choose a car', title: C.name, sub: C.note, rows: S.cars.map((o, i) => [CARS.list[o.k].name, i === S.cur ? 'Last used' : '']), sel, pick: i => api.cars(i), car: c, notes: [['roof', 'Condition', Math.round(c.cond) + '%'], ['hood', 'Top speed', Math.round(C.top * 3.6) + ' km/h']], acts: btn('go', 'Drive') + btn('x', 'Back', 1), leave: () => api.home() });
-      on('go', () => { S.cur = sel; const p = G.p; G.p = ownCar(p.x, p.z, p.h); snapCam(); G.save(); close(); }); on('x', () => back());
+      on('go', () => { S.cur = sel; const p = G.p; G.p = ownCar(p.x, p.z, p.h); G.save(); go(); }); on('x', () => back());
     },
     race(id) {
       const D = RACES[id], S = G.S, P = W.path(D.way, D.laps || 1), again = S.done[id] && id !== 'pink', t = { r1: 'Two laps around the market. The side streets are closed.', r2: 'Over the river, through the suburbs and back again.', r3: 'From the port to the far farms. One way, flat out.', r4: 'The whole ring road around city and country.', pink: 'One rival, one lap. Put up $300 to win $1,200.' }[id], kv = (a, b) => `<div class="kv"><span>${a}</span><span>${b}</span></div>`;
@@ -206,7 +209,7 @@ const UI = (() => {
       sheet(`<h2>Twist the clamps off</h2><p>Put a finger on a bolt and drag in circles.</p><div class="timer"><i id="tm"></i></div><div id="boltbox">${P.map((p, i) => `<svg data-i="${i}" viewBox="0 0 112 112" style="left:${p[0]}%;top:${p[1]}%">${nut}</svg>`).join('')}</div><div class="acts"><button class="btn alt" id="x">Leave it</button></div>`, () => { clearInterval(iv); close(); }); on('x', () => back()); const last = Date.now(); iv = setInterval(() => { left = T0 - (Date.now() - last) / 1000; if ($('tm')) $('tm').style.width = clamp(left / T0 * 100, 0, 100) + '%'; }, 100);
       document.querySelectorAll('#boltbox svg').forEach(s => { const i = +s.dataset.i; let a0 = null; const an = e => { const r = $('boltbox').getBoundingClientRect(); return Math.atan2(e.clientY - r.top - r.height * P[i][1] / 100, e.clientX - r.left - r.width * P[i][0] / 100); }; s.onpointerdown = e => { e.preventDefault(); try { s.setPointerCapture(e.pointerId); } catch (_) {} a0 = an(e); }; s.onpointermove = e => { if (a0 === null || rot[i] === null) return; const a = an(e), d = wrap(a - a0), o = rot[i]; a0 = a; rot[i] += d; if (Math.floor(o) !== Math.floor(rot[i])) SND.fx('click'); s.style.transform = `rotate(${rot[i]}rad) scale(${1 + Math.abs(rot[i]) * .012})`; if (Math.abs(rot[i]) > 11) { rot[i] = null; s.style.transition = 'transform .4s,opacity .4s'; s.style.transform += ' translateY(-70px)'; s.style.opacity = 0; SND.fx('gate'); if (++n === 4) { clearInterval(iv); const l = Math.max(.1, left); setTimeout(() => { close(); done(l); }, 450); } } }; s.onpointerup = s.onpointercancel = () => a0 = null; });
     },
-    back() { if (!$('panel').hidden) { if (back) { back(); return true; } return false; } if (G.mode === 'drive' || G.mode === 'race') { api.pause(); return true; } return G.mode !== 'title'; },
+    back() { if (!$('panel').hidden) { if (back) { back(); return true; } return false; } if (G.cut) { endScene(); return true; } if (G.mode === 'drive' || G.mode === 'race') { api.pause(); return true; } return G.mode !== 'title'; },
   };
   return api;
 })();

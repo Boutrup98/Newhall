@@ -53,6 +53,7 @@ h1,h2{font-weight:500;letter-spacing:-.02em;line-height:1.05;margin:0}
 #burst{font-size:11rem;opacity:0;white-space:nowrap}#burst.on{animation:pop 1.6s ease-out}@keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(1.25)}14%{opacity:1;transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0}}
 #toast{position:fixed;left:50%;top:25%;transform:translateX(-50%);opacity:0;pointer-events:none;transition:opacity .25s;width:max-content;max-width:80vw;text-align:center;background:rgba(8,8,10,.72);padding:1rem 2rem 1.1rem}
 #toast.on{opacity:1}#toast b{display:block;font-size:max(2.2rem,18px);font-weight:500;letter-spacing:-.01em}#toast span{color:var(--soft)}#toast span:empty{display:none}
+#bars2{position:fixed;inset:0;pointer-events:none;z-index:4}#bars2.on{pointer-events:auto}#bars2:before,#bars2:after{content:"";position:absolute;left:0;right:0;height:9vh;background:#000;transition:transform .35s}#bars2:before{top:0;transform:translateY(-100%)}#bars2:after{bottom:0;transform:translateY(100%)}#bars2.on:before,#bars2.on:after{transform:none}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .28s;z-index:9}#fade.on{opacity:1;pointer-events:auto}
 /* menus: a column on the left, the map or the car on the right */
 #panel{position:fixed;inset:0;z-index:5;background:rgba(0,0,0,.74)}

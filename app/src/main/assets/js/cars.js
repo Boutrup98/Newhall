@@ -49,6 +49,7 @@ const CARS = (() => {
     props.hydrant = mk(m => { m.box(0, 0, 0, .5, .9, .5, 0xa02020); m.box(0, .5, 0, .9, .25, .3, 0xa02020); m.box(0, .9, 0, .3, .2, .3, 0xffc531); });
     props.barrier = mk(m => { for (let i = -3; i <= 3; i++) m.box(0, .5, i * 2.2, .4, .7, 2.2, i & 1 ? 0xfff6df : 0xff4f5e); for (const z of [-6.6, -2.2, 2.2, 6.6]) { m.box(0, 0, z, .9, .5, .3, 0x3a2a50); m.box(0, 1.2, z, .3, .35, .3, 0xffc531, 2); } });
     props.arrow = mk(m => { m.fr(-1.1, 1.1, -1.1, 1.1, 1.8, -1.1, 1.1, -1.1, 1.1, 1.81, 0xff6a2b, 2); m.fr(-.05, .05, -.05, .05, 0, -1.1, 1.1, -1.1, 1.1, 1.8, 0xff6a2b, 2); });
+    props.door = mk(m => { m.box(0, 0, 0, .14, 3.02, 7.4, 0x5f6e78); for (let y = .3; y < 3; y += .45) m.box(-.08, y, 0, .06, .06, 7.4, 0x46525b); m.box(-.1, .35, 0, .08, .1, .7, 0x24282e); });
     props.pillar = mk(m => m.box(0, 0, 0, .7, 7, .7, 0xffffff, 2));
     props.beam = mk(m => m.box(0, 7, 0, .5, 1, 16, 0xff6a2b, 2));
     const cone = new GFX.Mesh(); cone.glow(7, .24, 0, 6.5, 2.8, [1, .85, .5], .55); cone.glow(-3, .24, 0, 1.3, 1.1, [1, .05, .05], .22); props.cone = cone.build();

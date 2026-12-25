@@ -3,7 +3,7 @@
 const $ = i => document.getElementById(i), clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }, dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), money = n => '$' + Math.round(n).toLocaleString('en-US');
 const KEY = 'newhall.save.2', MAPV = 3, STAKE = 300;
 const G = {
-  S: null, mode: 'title', t: 0, cam: { h: 0, x: 0, z: 0, k: 1 }, inp: { steer: 0, gas: 0, brake: 0, hand: 0 }, p: null, traffic: [], puffs: [], skids: [], mission: null, race: null, bars: [], flying: [], waypoint: null, route: null, lane: null, past: [], show: null, flat: false, routeT: 0, shake: 0, wrecks: [],
+  S: null, mode: 'title', t: 0, cam: { h: 0, x: 0, z: 0, k: 1 }, inp: { steer: 0, gas: 0, brake: 0, hand: 0 }, p: null, traffic: [], puffs: [], skids: [], mission: null, race: null, bars: [], flying: [], waypoint: null, route: null, lane: null, past: [], show: null, flat: false, cut: null, routeT: 0, shake: 0, wrecks: [],
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.S)); } catch (e) {} },
   load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } },
   fresh() { return { v: MAPV, time: 18, wx: WX.fresh(), money: 500, jobs: 0, cars: [{ k: 'pomelo', paint: 5, cond: 100 }], cur: 0, cap: 5, edges: [], ramps: [], done: {}, sound: true, music: true }; }
@@ -152,7 +152,7 @@ function markers() {
 function context() {
   const p = G.p; if (G.mode === 'race') return G.race.go && !G.race.over && p.offTrack > 24 ? { t: 'Back to track', f: resetToTrack } : null; if (G.mode !== 'drive') return null; const M = G.mission;
   if (M && M.type === 'locate' && dist(p, M.hide) < 9) return { t: 'Free the car', f: () => UI.bolts(ok => { if (ok) { finishJob(M.base + 300 * (ok > 14 ? 1 : ok / 14), [['Found', CARS.list[M.car].name], ['Clamp removed', ok > 14 ? 'Fast' : 'Slow']], false); } }) };
-  if (M || speed(p) > 9) return null; for (const m of markers()) if (dist(p, m) < 10) return { garage: { t: 'Enter garage', f: () => UI.garage() }, home: { t: 'Go inside', f: () => UI.home() }, r1: { t: 'Join race', f: () => UI.race('r1') }, r2: { t: 'Join race', f: () => UI.race('r2') }, r3: { t: 'Join race', f: () => UI.race('r3') }, r4: { t: 'Join race', f: () => UI.race('r4') }, pink: { t: 'Stake race', f: () => UI.race('pink') } }[m.k]; return null;
+  if (M || speed(p) > 9) return null; for (const m of markers()) if (dist(p, m) < 10) return { garage: { t: 'Enter garage', f: () => UI.garage() }, r1: { t: 'Join race', f: () => UI.race('r1') }, r2: { t: 'Join race', f: () => UI.race('r2') }, r3: { t: 'Join race', f: () => UI.race('r3') }, r4: { t: 'Join race', f: () => UI.race('r4') }, pink: { t: 'Stake race', f: () => UI.race('pink') } }[m.k]; return null;
 }
 function begin(id) { UI.fade(() => startRace(id)); }
 // Discovery ----------------------------------------------------------------------
@@ -165,12 +165,46 @@ function discover() {
   if (p.landed) { const t = p.landed; p.landed = 0; const r = W.ramps.find(r => dist(r, p) < 60); if (r && t > .5 && !S.ramps.includes(r.id)) { S.ramps.push(r.id); S.money += 150; SND.fx('cash'); UI.toast(r.name, 'Jump ' + S.ramps.length + ' of ' + W.ramps.length + ', bonus ' + money(150)); G.save(); } }
 }
 function toWorld(x, z, h) { G.p = ownCar(x, z, h); G.mode = 'drive'; G.race = null; G.mission = null; G.wrecks = []; G.bars = []; G.traffic.forEach(t => spawnTraffic(t)); snapCam(); G.route = G.lane = null; G.past = []; UI.hud(true); }
-function start() { const h = W.loc.home; toWorld(h.x - Math.cos(h.h) * 14, h.z - Math.sin(h.h) * 14, h.h); }
-function newGame() { G.S = G.fresh(); start(); G.save(); UI.help(); }
-function resume() { const S = G.S = G.load(); if (S.time === undefined) S.time = 18; if ((S.v || 0) < MAPV) { S.v = MAPV; S.edges = []; S.ramps = []; S.done = {}; } SND.set(S.sound, S.music); start(); G.save(); }
+function start() { const Y = W.loc.yard, p = Y.at(0, 7); toWorld(p.x, p.z, Y.a + Math.PI / 2); }
+// Home: the garage door opens when you come close, and short scenes show the car driving in and out. A tap skips them.
+let door = 0;
+const inYard = p => { const Y = W.loc.yard, o = Y.at(0, 0), x = p.x - o.x, z = p.z - o.z, c = Math.cos(Y.a), s = Math.sin(Y.a); return { u: x * c + z * s, v: -x * s + z * c, a: wrap(p.h - Y.a + Math.PI / 2) }; }; // a = 0 is straight into the garage
+function garageDoor(dt) {
+  const C = G.cut, p = G.p; let open = 0; if (C) open = C.out ? C.t > .25 : !C.shut; else if (G.mode === 'drive' && !G.mission && dist(p, W.loc.home) < 40) { const q = inYard(p); open = Math.abs(q.u) < 8 && q.v < 17 && q.v > -5 && (Math.abs(q.a) < 1.2 || (q.v < 5 && p.vx * Math.sin(W.loc.yard.a) - p.vz * Math.cos(W.loc.yard.a) > .3)); const Y = W.loc.yard, d = Y.at(0, -4), to = Math.abs(wrap(Math.atan2(d.z - p.z, d.x - p.x) - p.h)), fwd = p.vx * Math.cos(p.h) + p.vz * Math.sin(p.h), back = p.vx * Math.sin(Y.a) - p.vz * Math.cos(Y.a);
+    // it takes over when you drive towards the door, or roll against it any other way
+    if (q.v > -5 && ((q.v < 6 && Math.abs(q.u) < 7 && Math.abs(q.a) < 1.2 && to < .6 && fwd > .4) || (Math.abs(q.u) < 3.4 && q.v < (Math.abs(q.a) > 1.2 ? -1.2 : 1) && back > .3))) driveIn(); }
+  door = clamp(door + (open ? dt : -dt) / .7, 0, 1);
+}
+function scene(C) { G.cut = { t: 0, s: 0, ...C }; G.mode = 'cut'; G.route = G.lane = null; G.p.w = G.p.lean = G.p.roll = G.p.pitch = 0; UI.scene(true); }
+function driveIn() {
+  const p = G.p, Y = W.loc.yard, q = inYard(p); if (G.cut || Math.abs(q.a) > 1.4 || q.v < -4) return UI.fade(() => UI.home()); 
+  const l = Math.max(2, (q.v + 3) * .8), F = [Math.cos(p.h) * l, Math.sin(p.h) * l], e = Y.at(0, -3), N = [Math.sin(Y.a) * l, -Math.cos(Y.a) * l], P = []; // a smooth curve to the door, then straight in
+  for (let i = 0; i <= 24; i++) { const t = i / 24, t2 = t * t, t3 = t2 * t, a = 2 * t3 - 3 * t2 + 1, b = t3 - 2 * t2 + t, c = 3 * t2 - 2 * t3, d = t3 - t2; P.push({ x: a * p.x + b * F[0] + c * e.x + d * N[0], z: a * p.z + b * F[1] + c * e.z + d * N[1] }); } P.push(Y.at(0, -10));
+  scene({ P, v: Math.max(3, speed(p)), h0: p.h });
+}
+function driveOut() { const Y = W.loc.yard, a = Y.at(0, -10); Object.assign(G.p, { x: a.x, z: a.z, h: Y.a + Math.PI / 2, vx: 0, vz: 0, y: 0 }); door = 0; scene({ out: 1, P: [a, Y.at(0, 7)], v: 0 }); }
+function endScene() {
+  const C = G.cut; if (!C || C.done) return; if (!C.out) { C.done = 1; UI.fade(() => { G.cut = null; door = 0; UI.scene(false); UI.home(); }); return; }
+  const Y = W.loc.yard, p = G.p, e = Y.at(0, 7), h = Y.a + Math.PI / 2; Object.assign(p, { x: e.x, z: e.z, h, vx: Math.cos(h) * 5, vz: Math.sin(h) * 5, w: 0 }); G.cut = null; G.mode = 'drive'; snapCam(); UI.scene(false);
+}
+function stepScene(dt) {
+  const C = G.cut, p = G.p; C.t += dt; if (C.done) { p.vx = p.vz = 0; return; } let L = 0; for (let i = 1; i < C.P.length; i++) L += dist(C.P[i - 1], C.P[i]);
+  const left = L - C.s, wait = C.out ? C.t < .75 : door < .85 && left < 10.8, top = wait ? 0 : C.out ? 5.5 : Math.min(7, Math.sqrt(5 * left) + .25); C.v += clamp(top - C.v, -14 * dt, 5 * dt); C.s = Math.min(L, C.s + C.v * dt);
+  let s = C.s, i = 1; while (i < C.P.length - 1 && s > dist(C.P[i - 1], C.P[i])) s -= dist(C.P[i - 1], C.P[i++]); const a = C.P[i - 1], b = C.P[i], k = s / (dist(a, b) || 1), h = Math.atan2(b.z - a.z, b.x - a.x);
+  p.x = a.x + (b.x - a.x) * k; p.z = a.z + (b.z - a.z) * k; p.h += wrap(h - p.h) * Math.min(1, 9 * dt); p.vx = Math.cos(p.h) * C.v; p.vz = Math.sin(p.h) * C.v;
+  if (left < .05 || C.t > 9) { if (C.out) endScene(); else if (!C.shut) { C.shut = C.t; p.vx = p.vz = C.v = 0; } } if (C.shut && C.t - C.shut > .85) endScene();
+}
+function newGame() { G.S = G.fresh(); start(); G.save(); driveOut(); UI.help(); }
+function resume() { const S = G.S = G.load(); if (S.time === undefined) S.time = 18; if ((S.v || 0) < MAPV) { S.v = MAPV; S.edges = []; S.ramps = []; S.done = {}; } SND.set(S.sound, S.music); start(); G.save(); driveOut(); }
 // Camera and frame --------------------------------------------------------------------
 function snapCam() { G.cam.h = G.p.h; G.cam.x = G.p.x; G.cam.z = G.p.z; }
 function view(dt) {
+  if (G.cut) { // from above the gate, looking at the garage
+    const Y = W.loc.yard, C = G.cut, k = C.out ? 1 : clamp(C.t / .9, 0, 1), t = k * k * (3 - 2 * k), e = Y.at(C.out ? 7 : -5, 15), q = Y.at(C.out ? -1 : 0, C.out ? 0 : -3), n = { eye: [e.x, 12.5, e.z], at: [q.x, .6, q.z], fov: .74 }; if (t >= 1) return { ...n, focus: [G.p.x, 1, G.p.z] }; const v = chase(dt), m = (a, b) => a.map((x, i) => x + (b[i] - x) * t); return { eye: m(v.eye, n.eye), at: m(v.at, n.at), fov: v.fov + (n.fov - v.fov) * t, focus: v.focus, cut: 1 };
+  }
+  return chase(dt);
+}
+function chase(dt) {
   const as = GFX.canvas.clientWidth / Math.max(1, GFX.canvas.clientHeight), por = as < 1; G.shake = Math.max(0, G.shake - dt * 1.6); const j = () => (Math.random() - .5) * G.shake * 1.4;
   if (G.mode === 'title' || !G.p || (G.mode === 'menu' && !G.S)) { const a = G.t * .05, c = [2030, 0, 1330]; return { eye: [c[0] + Math.cos(a) * 170, 74, c[2] + Math.sin(a) * 150], at: [c[0] + Math.cos(a + .9) * 40, 0, c[2] + Math.sin(a + .9) * 40], fov: por ? 1.05 : .8 }; }
   const p0 = G.p, p = ahead > 0 ? { ...p0, x: p0.x + p0.vx * ahead, z: p0.z + p0.vz * ahead, h: p0.h + p0.w * ahead } : p0, v = speed(p), c = G.cam; let hh = p.h; const vx = p.vx * .12, vz = p.vz * .12; c.h += wrap(hh - c.h) * Math.min(1, 3.4 * dt); c.x += (p.x + vx - c.x) * Math.min(1, 14 * dt); c.z += (p.z + vz - c.z) * Math.min(1, 14 * dt); c.k += (1 + v * .008 - c.k) * Math.min(1, 1.5 * dt);
@@ -218,7 +252,8 @@ function draw(dt) {
   if (G.mode !== 'title' && G.p) {
     C(G.p); G.wrecks.forEach(c => C(c)); if (G.race) G.race.opp.forEach(c => near(c, 130) && C(c)); else { G.traffic.forEach(t => t.live && near(t, 110) && C(t)); }
     for (const b of G.bars) if (near(b, 100)) items.push({ buf: CARS.props.barrier, m: GFX.model(b.x, 0, b.z, b.r, 0, 0, 1, 1, b.hw / 7.7) });
-    for (const m of markers()) if (near(m, 110)) { gl.push({ buf: CARS.props.disc, m: GFX.model(m.x, 0, m.z, 0, 0, 0, 7 + Math.sin(G.t * 4), 1) }); items.push({ buf: CARS.props.arrow, m: GFX.model(m.x, 6 + Math.sin(G.t * 3) * .6, m.z, G.t * 1.5), noShadow: 1 }); }
+    if (Math.abs(W.loc.home.x - cx) < 90 && Math.abs(W.loc.home.z - cz) < 90) { const d = W.loc.yard.door; items.push({ buf: CARS.props.door, m: GFX.model(d.x, 3 * door, d.z, d.h, 0, 0, 1, Math.max(.03, 1 - door), 1) }); }
+    if (!G.cut) for (const m of markers()) if (near(m, 110)) { gl.push({ buf: CARS.props.disc, m: GFX.model(m.x, 0, m.z, 0, 0, 0, 7 + Math.sin(G.t * 4), 1) }); items.push({ buf: CARS.props.arrow, m: GFX.model(m.x, 6 + Math.sin(G.t * 3) * .6, m.z, G.t * 1.5), noShadow: 1 }); }
     if (G.race) { const e = G.race.P.end, q = W.pathAt(G.race.P, G.race.P.len - 1), gw = (W.nearestEdge(e.x, e.z) || { e: { w: 8 } }).e.w; if (near(e, 120)) items.push({ buf: CARS.props.beam, m: GFX.model(e.x, 0, e.z, q.h, 0, 0, 1, 1, gw / 8), noShadow: 1 }, ...[-gw, gw].map(o => ({ buf: CARS.props.pillar, m: GFX.model(e.x - Math.sin(q.h) * o, 0, e.z + Math.cos(q.h) * o, 0) }))); }
   }
   const dy = []; if (G.mode === 'race' || G.mode === 'drive') guide(dy);
@@ -234,6 +269,7 @@ let acc = 0, last = 0, hudT = 0, skN = 0;
 function tick(dt) {
   G.t += dt;
   for (const q of G.puffs) { q.x += q.vx * dt; q.y = Math.max(.1, q.y + q.vy * dt); q.z += q.vz * dt; q.vx *= .96; q.vz *= .96; q.l -= dt; if (q.c === 0xffc531) q.vy -= 18 * dt; } G.puffs = G.puffs.filter(q => q.l > 0);
+  if (G.p && G.mode !== 'title' && G.mode !== 'menu') garageDoor(dt); if (G.cut) { stepScene(dt); G.traffic.forEach(t => stepTraffic(t, dt)); return; }
   if (G.mode !== 'drive' && G.mode !== 'race') return; G.S.time = (G.S.time + dt * DAY.RATE) % 24; WX.step(G.S, dt); const p = G.p, R = G.race; const hold = R && (R.t < 0 || R.over);
   { stepCar(p, hold ? { steer: 0, gas: 0, brake: R.over && speed(p) > 1 ? 1 : 0, hand: 0 } : G.inp, dt, true); collide(p); knockProps(dt); }
   if (p.slip > 4.5 && p.y < .1) { const F = [Math.cos(p.h), Math.sin(p.h)]; for (const o of [-.85, .85]) { const x = p.x - F[0] * 1.5 - F[1] * o, z = p.z - F[1] * 1.5 + F[0] * o; G.skids.push({ x, z, h: Math.atan2(p.vz, p.vx), l: speed(p) * dt * .62 + .1, k: skN++ }); } if (G.skids.length > 260) G.skids.splice(0, 2); skidDirty = true; if (Math.random() < .3) puff(p.x - F[0] * 2, .4, p.z - F[1] * 2, 0xe9ddf5, .9); }
@@ -243,9 +279,9 @@ function tick(dt) {
 }
 function gpsTick() { if (G.mode !== 'drive') return; const past = driven(); const M = G.mission; let t = M ? M.target || (M.zone && !(M.sig > 0) ? M.zone : null) : G.waypoint; if (!M && G.waypoint && dist(G.p, G.waypoint) < 14) G.waypoint = t = null; G.route = t ? W.gps(G.p.x, G.p.z, t.x, t.z, G.p.h) : null; if (G.route && G.route.length > 1) { const n = W.nearestEdge(G.p.x, G.p.z); if (n.d < n.e.w + 3) G.route[0] = { x: n.x, z: n.z }; } G.past = G.route && past.length && dist(past[past.length - 1], G.route[0]) < 5 ? past : []; G.lane = G.route && G.route.length > 1 ? lanePath(G.past, G.route, 2.3) : null; }
 function frame(now) {
-  requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000 || 0); last = now; UI.pad(); acc += dt; let n = 0; while (acc >= 1 / 60 && n++ < 6) { tick(1 / 60); acc -= 1 / 60; } if (n >= 6) acc = 0; ahead = (G.mode === 'drive' || G.mode === 'race') && !(G.race && G.race.t < 0) ? acc : 0;
+  requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000 || 0); last = now; UI.pad(); acc += dt; let n = 0; while (acc >= 1 / 60 && n++ < 6) { tick(1 / 60); acc -= 1 / 60; } if (n >= 6) acc = 0; ahead = (G.mode === 'drive' || G.mode === 'race' || G.cut) && !(G.race && G.race.t < 0) ? acc : 0;
   if (now - G.routeT > 400) { G.routeT = now; gpsTick(); } draw(dt); if (now - hudT > 66) { hudT = now; UI.update(); }
-  const live = G.mode === 'drive' || G.mode === 'race'; SND.engine(G.p ? speed(G.p) : 0, G.inp.gas, G.p ? Math.max(0, G.p.slip - 3) : 0, live); SND.tick(G.mode === 'race'); SND.rain(G.S && live ? WX.st.rain : 0);
+  const live = G.mode === 'drive' || G.mode === 'race' || !!G.cut; SND.engine(G.p ? speed(G.p) : 0, G.inp.gas, G.p ? Math.max(0, G.p.slip - 3) : 0, live); SND.tick(G.mode === 'race'); SND.rain(G.S && live ? WX.st.rain : 0);
   AUTO.step(dt);
 }
 // Automatic graphics: watch the real frame rate, then trade resolution first and effects second.
