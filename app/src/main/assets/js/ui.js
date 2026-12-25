@@ -65,7 +65,7 @@ const UI = (() => {
   const ray = [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4, c = Math.cos(a), s = Math.sin(a), n = v => v.toFixed(1); return `M${n(12 + c * 7.6)} ${n(12 + s * 7.6)}L${n(12 + c * 10)} ${n(12 + s * 10)}`; }).join(''), CLOUD = 'M7 15a4.5 4.5 0 0 1 .4-9 5.5 5.5 0 0 1 10.5 1.6A3.8 3.8 0 0 1 17.5 15z';
   const sky = n => { const k = n.toLowerCase(), g = /rain/.test(k) ? `<path d="${CLOUD}"/><path class="l" d="M8 18l-1 3M12.5 18l-1 3M17 18l-1 3"/>` : /cloud|overcast/.test(k) ? `<path d="${CLOUD}" transform="translate(0 2)"/>` : /clear/.test(k) ? '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>' : `<circle cx="12" cy="12" r="4.6"/><path class="l" d="${ray}"/>`; return `<svg viewBox="0 0 24 24" aria-hidden="true">${g}</svg>${esc(n)}`; };
   const signal = () => { const d = Math.hypot(G.p.x - 2000, G.p.z - 1350), n = d < 700 ? 4 : d < 1050 ? 3 : d < 1450 ? 2 : 1; return `<svg class="sig" viewBox="0 0 22 16" role="img" aria-label="Signal ${n} of 4">${[0, 1, 2, 3].map(i => `<rect x="${i * 6}" y="${(11 - i * 3.6).toFixed(1)}" width="4" height="${(5 + i * 3.6).toFixed(1)}" rx="1"${i < n ? '' : ' opacity=".28"'}/>`).join('')}</svg>`; };
-  const status = () => `${AUTO.avg ? Math.round(1 / AUTO.avg) + ' frames per second, g' : 'G'}raphics ${['low', 'medium', 'high'][GFX.getTier()]} ${Math.round(GFX.getQuality() * 100)}%, version 0.14`;
+  const status = () => `${AUTO.avg ? Math.round(1 / AUTO.avg) + ' frames per second, g' : 'G'}raphics ${['low', 'medium', 'high'][GFX.getTier()]} ${Math.round(GFX.getQuality() * 100)}%, version 0.15`;
   const GEAR = '<circle class="l" cx="12" cy="12" r="5"/><path class="l" d="' + [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = (i + .5) * Math.PI / 4, c = Math.cos(a), s = Math.sin(a), n = v => v.toFixed(1); return `M${n(12 + c * 5.4)} ${n(12 + s * 5.4)}L${n(12 + c * 9)} ${n(12 + s * 9)}`; }).join('') + '"/>';
   const topBar = (shut, app, gps = 1) => `${app ? '<button class="round" id="bk" aria-label="Back to the car screen"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M15 9H3M8 4L3 9l5 5"/></svg></button>' : ''}<div id="tb"><div><b>${DAY.text(G.S.time)}</b><span>${sky(WX.name(G.S.time))}</span></div>${gps ? `<span>GPS${signal()}</span>` : ''}</div>${shut ? `<button class="round" id="x" aria-label="${shut}"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3l12 12M15 3L3 15"/></svg></button>` : ''}`;
   function plan(c, fit, route) { // the box fit = [x0, z0, x1, z1] fills the free area beside the menu
@@ -92,13 +92,13 @@ const UI = (() => {
       addEventListener('keyup', e => keys[e.code] = 0); addEventListener('blur', () => { keys = {}; Object.assign(ptr, { s: 0, gas: 0, brake: 0, hand: 0 }); });
       $('bars2').onpointerdown = () => endScene();
       document.addEventListener('visibilitychange', () => { if (document.hidden) { SND.hush(); if (G.mode === 'drive' || G.mode === 'race') api.pause(); } else SND.wake(); });
-      on('ctx', () => ctxF && ctxF()); on('mapBtn', () => !G.race && api.map()); on('carBtn', () => !G.race && api.car()); on('pauseBtn', () => api.pause());
+      on('ctx', () => ctxF && ctxF()); on('mapBtn', () => !G.race && api.map()); on('carBtn', () => !G.race && api.car()); on('msgBtn', () => !G.race && api.messages()); on('pauseBtn', () => api.pause());
     },
     pad() { const k = (a, b) => keys[a] || keys[b] ? 1 : 0; let s = ptr.s + k('ArrowRight', 'KeyD') - k('ArrowLeft', 'KeyA'); s = clamp(s, -1, 1); const i = G.inp; i.steer = Math.sign(s) * Math.abs(s) ** 1.25; i.gas = ptr.gas || k('ArrowUp', 'KeyW'); i.brake = ptr.brake || k('ArrowDown', 'KeyS'); i.hand = ptr.hand || k('Space', 'ShiftLeft'); $('knob').style.transform = `translateX(${s * unit * 4.6}px)`; },
     hud(v) { $('hud').hidden = !v; },
     scene(v) { $('bars2').className = v ? 'on' : ''; api.hud(!v); },
     update() {
-      if ($('hud').hidden || !G.p || !G.S) return; const S = G.S, p = G.p, M = G.mission, R = G.race; mini(); put('cash', money(S.money)); $('carBtn').hidden = !!R;
+      if ($('hud').hidden || !G.p || !G.S) return; const S = G.S, p = G.p, M = G.mission, R = G.race; mini(); put('cash', money(S.money)); const nw = !R && !M && S.offer && !S.offer.seen, pill = nw && G.pill > 0; $('carBtn').hidden = !!(R || pill); $('msgBtn').hidden = !pill; $('carBtn').classList.toggle('new', !!nw); // a new message shows as a bubble for a while, then as a dot on the button
       const v = Math.round(speed(p) * 4); put('kmh', v); $('speed').querySelector('.r1').style.strokeDasharray = Math.min(100, v / 2.2) + ' 200'; const c = $('cond'); c.firstElementChild.style.width = p.cond + '%'; c.classList.toggle('low', p.cond < 35);
       let a = '', b = '', sig = ''; if (R) { a = R.D.name + ', ' + R.pos + ' of ' + (R.opp.length + 1); b = Math.max(0, Math.round((R.P.len - p.prog) / 10) * 10) + ' m left' + (R.t > 0 ? ', ' + fmt(R.t) : ''); } else if (M) { a = M.title; b = M.time !== undefined ? (M.time > 0 ? Math.ceil(M.time) + ' s left, ' : 'Late, ') + Math.round(p.cond) + '% intact' : M.sub; if (M.type === 'locate') { sig = [1, 2, 3, 4, 5].map(i => `<i class="${i <= M.sig ? 'on' : ''}" style="height:${i * 20}%"></i>`).join(''); b = M.sig ? 'Signal found. Follow the bars.' : M.sub; } } else if (G.waypoint && G.route) { a = G.waypoint.name || 'Your route'; b = away() + ' away'; }
       put('taskT', a); put('taskS', b); if (was.bars !== sig) $('bars').innerHTML = was.bars = sig; $('task').classList.toggle('off', !a);
@@ -123,13 +123,9 @@ const UI = (() => {
     },
     result(t, rows, cb) { open(purse() + side('<small>Newhall</small>', t, '', `<div class="list">${rows.map(([a, b]) => `<div class="kv"><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join('')}</div>`, btn('ok', 'Keep driving')), '', () => { close(); cb && cb(); }); on('ok', () => back()); },
     help() { setTimeout(() => api.toast('Steer left, pedals right', 'Let go of the wheel and the car lines up with the road'), 3600); setTimeout(() => G.mode === 'drive' && api.toast('The city is yours', 'Tap the small map to find races, the garage and your home'), 8600); },
-    garage(tab = 'jobs', sel = 0) {
+    garage(tab = 'shop', sel = 0) {
       const S = G.S, c = S.cars[S.cur], C = CARS.list[c.k]; park(); const kmh = q => Math.round(q.top * 4 * (q === C ? 1 + .05 * (c.eng || 0) : 1)) + ' km/h', leave = () => { G.p.cond = c.cond; api.fade(() => { close(); driveOut(W.loc.shop); }); };
-      const tabs = `<div class="tabs">${[['jobs', 'Jobs'], ['shop', 'Workshop'], ['cars', 'Cars']].map(([k, n]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('')}</div>`, re = () => { const p = G.p; G.p = ownCar(p.x, p.z, p.h); G.save(); SND.fx('cash'); }, base = { tabs, leave, pick: i => api.garage(tab, i), sel };
-      if (tab === 'jobs') {
-        const J = [['Delivery', '$600 to $1,100', 'Drive a customer car across town, fast and unscratched.', 'delivery'], ['Pickup', '$700 to $1,200', 'Go and get a car, then bring it back to the garage.', 'pickup'], ['Find a car', '$1,100 to $1,400', 'Follow a signal to a lost car and free it from its clamps.', 'locate']], j = J[sel];
-        bay({ ...base, title: j[0], sub: j[2], rows: J, car: c, notes: [['roof', 'Your ' + C.name, 'Condition ' + Math.round(c.cond) + '%']], acts: btn('go', 'Take the job') + btn('x', 'Leave', 1) }); on('go', () => api.fade(() => { close(); JOBS[j[3]](); $('toast').classList.remove('on'); driveOut(W.loc.shop); }));
-      }
+      const tabs = `<div class="tabs">${[['shop', 'Workshop'], ['cars', 'Cars']].map(([k, n]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('')}</div>`, re = () => { const p = G.p; G.p = ownCar(p.x, p.z, p.h); G.save(); SND.fx('cash'); }, base = { tabs, leave, pick: i => api.garage(tab, i), sel };
       if (tab === 'shop') {
         const e = c.eng || 0, t = c.tyre || 0, fix = Math.round((100 - c.cond) * 5), R = [['Repair', fix ? money(fix) : 'Fine', fix, () => c.cond = 100, 'Repair'], ['Engine', e < 3 ? money(500 * (e + 1)) : 'Full', e < 3 ? 500 * (e + 1) : 0, () => c.eng = e + 1, 'Upgrade'], ['Tyres', t < 3 ? money(400 * (t + 1)) : 'Full', t < 3 ? 400 * (t + 1) : 0, () => c.tyre = t + 1, 'Upgrade']], r = R[sel];
         bay({ ...base, title: C.name, sub: ['Bring it back to full condition.', 'More top speed and acceleration.', 'Better handling in corners.'][sel], rows: R, car: c, notes: [['roof', 'Condition', Math.round(c.cond) + '%'], ['hood', 'Engine, level ' + e + ' of 3', kmh(C)], ['wheel', 'Tyres, level ' + t + ' of 3', 'Handling ' + (C.grip * (1 + .1 * t)).toFixed(1)]], acts: btn('go', r[2] ? r[4] + ', ' + money(r[2]) : 'Nothing to do', 0, !r[2] || S.money < r[2]) + btn('x', 'Leave', 1) }); on('go', () => { S.money -= r[2]; r[3](); re(); api.garage('shop', sel); });
@@ -169,6 +165,15 @@ const UI = (() => {
     },
     // The pause button and the phone's back button open the settings app
     pause() { api.settings(close); },
+    messages() {
+      const S = G.S, C = S.chat || [], O = S.offer; if (O) O.seen = true; let t = '';
+      // everyone who writes to you; there is only Henry so far, and he is the chat that is open
+      const people = [{ name: 'Henry', log: C }], open1 = 0, side = people.map((p, i) => { const l = p.log[p.log.length - 1]; return `<button class="${i === open1 ? 'on' : ''}" aria-current="${i === open1}"><i aria-hidden="true">${p.name[0]}</i><b>${esc(p.name)}</b><time>${l ? l.t : ''}</time><span>${l ? (l.me ? 'You: ' : '') + esc(l.text) : 'City Motors'}</span></button>`; }).join('');
+      const row = c => { const w = c.t !== t && !c.me ? `<time>${t = c.t}</time>` : ''; return w + (c.me ? `<p class="me">${esc(c.text)}</p>` : `<div class="hy"><i aria-hidden="true">H</i><div>${esc(c.text)}${c.job ? `<dl class="${c.open ? '' : 'past'}"><dt>${esc(c.job)}</dt><dd>${money(c.pay)}</dd><span>${esc(c.st === 'Too late' ? 'This job is gone' : c.info)}</span></dl>` : ''}</div></div>`); };
+      open(topBar('Close messages', 1) + `<h2 id="ttl">Messages</h2><nav id="people" aria-label="Chats">${side}</nav><div id="chat" class="${O && !G.mission ? 'ask' : ''}">${C.map(row).join('') || '<p class="none">No messages yet. Henry writes when he has work for you.</p>'}</div>${O && !G.mission ? `<div id="reply">${btn('yes', 'On my way')}${btn('no', 'Not now', 1)}</div>` : ''}`, 'dash', () => api.car());
+      const c = $('chat'); c.scrollTop = c.scrollHeight; on('bk', () => api.car()); on('x', leave); on('no', () => { SND.fx('tap'); answer(false); api.messages(); }); on('yes', () => { answer(true); desk ? (api.hush(), api.out()) : close(); });
+    },
+    hush() { $('toast').classList.remove('on'); },
     settings(onBack) {
       const S = G.S, R = G.race, M = ['auto', 'low', 'medium', 'high'], name = m => m[0].toUpperCase() + m.slice(1), sw = (id, n, on) => `<button class="set" id="${id}" role="switch" aria-checked="${on}"><span>${n}</span><i></i></button>`, keep = () => { SND.set(S.sound, S.music); G.save(); api.settings(onBack); };
       open(topBar('Close settings', !R) + `<h2 id="ttl">Settings</h2><div id="sets">${sw('snd', 'Sound', S.sound)}${sw('mus', 'Music', S.music)}<div class="set"><span>Graphics</span><div role="group" aria-label="Graphics">${M.map(m => `<button id="g-${m}" aria-pressed="${AUTO.mode === m}">${name(m)}</button>`).join('')}</div></div><div id="more">${R || G.mission ? btn('quit', R ? 'Leave race' : 'Drop this job', 1) : ''}${btn('ts', 'Title screen', 1)}<p>${status()}</p></div></div>`, 'dash', onBack || (() => api.car()));
@@ -177,12 +182,12 @@ const UI = (() => {
     },
     // The car's own screen; each app is an icon here
     car() {
-      const apps = [['gps', 'GPS', '<path d="M12 3l7 17-7-4-7 4z"/>', () => api.map(() => api.car())], ['settings', 'Settings', GEAR, () => api.settings()]];
-      open(topBar('Close the car screen') + `<div id="apps">${apps.map(([id, n, p]) => `<button id="app-${id}"><i><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg></i>${n}</button>`).join('')}</div>`, 'dash', desk ? () => api.home() : null); on('x', leave); for (const a of apps) on('app-' + a[0], a[3]);
+      const apps = [['gps', 'GPS', '<path d="M12 3l7 17-7-4-7 4z"/>', () => api.map(() => api.car())], ['messages', 'Messages', '<path d="M5 3h14a3 3 0 013 3v8a3 3 0 01-3 3h-7l-5 4.500V17H5a3 3 0 01-3-3V6a3 3 0 013-3z"/>', () => api.messages()], ['settings', 'Settings', GEAR, () => api.settings()]];
+      open(topBar('Close the car screen') + `<div id="apps">${apps.map(([id, n, p]) => `<button id="app-${id}"><i><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>${id === 'messages' && G.S.offer && !G.S.offer.seen ? '<b aria-label="1 new message">1</b>' : ''}</i>${n}</button>`).join('')}</div>`, 'dash', desk ? () => api.home() : null); on('x', leave); for (const a of apps) on('app-' + a[0], a[3]);
     },
     // The map fills the page: drag to move, pinch to zoom, tap a place or a street to set a route
     map(onBack) {
-      const M = G.mission, L = M ? [] : markers(), w = () => innerWidth, h = () => innerHeight, prize = m => ({ garage: 'jobs and cars', home: 'rest and paint' })[m.k] || 'prize ' + money(RACES[m.k].prize), B = [120, -190, 2880, 2360];
+      const M = G.mission, L = M ? [] : markers(), w = () => innerWidth, h = () => innerHeight, prize = m => ({ garage: 'upgrades and cars', home: 'rest and paint' })[m.k] || 'prize ' + money(RACES[m.k].prize), B = [120, -190, 2880, 2360];
       open(`<canvas id="map" aria-label="Map of Newhall"></canvas>${topBar('Close the map', 1)}<button class="round" id="me" aria-label="Show my car"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2l5.5 13.5L9 12.3l-5.5 3.2z"/></svg></button><div id="pick"></div>`, 'map', onBack);
       const c = $('map'), g = c.getContext('2d'), V = { s: 1, x: G.p.x, z: G.p.z }, least = () => Math.min(h() * .94 / (B[3] - B[1]), w() * .96 / (B[2] - B[0])), most = 2.6; let tile = null, wait = 0;
       const T = q => [(q.x - V.x) * V.s + w() / 2, (q.z - V.z) * V.s + h() / 2], at = (x, y) => ({ x: (x - w() / 2) / V.s + V.x, z: (y - h() / 2) / V.s + V.z });

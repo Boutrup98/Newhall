@@ -72,7 +72,7 @@ const W = (() => {
     const sx = px(), sz = pz(); m.box(sx, y, sz, 3, 2.6, 2.4, 0x77726e); m.box(sx, y + 2.6, sz, 3.3, .15, 2.7, 0x4a4a50); m.box(sx + 1.55, y + 2, sz, .1, .2, .4, 0xffc98a, 2); g.glow(sx + 2.4, y + .06, sz, 2.6, 2.6, [1, .62, .3], .5);
     const k = R(); if (k < .3 && w > 14 && d > 14) for (let i = -1; i < 2; i++) { const X = cx + i * 3.4, Z = cz - d * .18; m.box(X, y, Z, 2.8, .35, 5, 0x3a3c40); m.box(X, y + .35, Z, 2.4, .04, 4.6, [0x9fd0ff, 0xffd9a0, 0xffd9a0][i + 1], i ? 2 : 0); if (i) g.glow(X, y + .5, Z, 4, 5, [1, .7, .4], .35); }
     else if (k < .42 && w > 18 && d > 18) { m.box(cx, y, cz, 11, .25, 11, 0x3c3e44); for (const q of [-1.6, 1.6]) m.flat(cx + q - .3, cx + q + .3, cz - 2.4, cz + 2.4, y + .28, 0xe8e4dc); m.flat(cx - 1.6, cx + 1.6, cz - .3, cz + .3, y + .28, 0xe8e4dc); for (const [a, b] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) { m.box(cx + a, y + .25, cz + b, .3, .2, .3, 0xff3040, 2); g.glow(cx + a, y + .5, cz + b, 1.8, 1.8, [1, .1, .15], .7); } }
-    else if (k < .6 && w > 12 && own) { R(); R(); } // a building with its own name gets no other shop's sign
+    else if (k < .6 && w > 12 && own) { R(); R(); } // your home and buildings with their own name get no shop sign on the roof
     else if (k < .6 && w > 12) { const q = Math.floor(R() * 3), C = [0xff3d6e, 0x27d6d0, 0xffa030][q]; m.box(cx, y, z1 - 1.4, .2, 3, .2, 0x2a2a2e); m.box(cx - 4, y, z1 - 1.4, .2, 3, .2, 0x2a2a2e); m.box(cx + 4, y, z1 - 1.4, .2, 3, .2, 0x2a2a2e); sign(m, 1 + Math.floor(R() * 15), cx, y + 1.6, z1 - 1.2, 11, 1.9, 0, 1); m.box(cx, y + 1.5, z1 - 1.35, 11.3, .1, .2, C, 2); m.box(cx, y + 3.55, z1 - 1.35, 11.3, .1, .2, C, 2); g.glow(cx, y + .1, z1 - 2.4, 8, 4, GFX.hex(C), .6); }
     else if (k < .72 && w > 16 && d > 14) { m.box(cx, y, cz, 9, .3, 5, 0xb8b0a4); m.box(cx, y + .3, cz, 8.2, .05, 4.2, 0x36c8e0, 2); g.glow(cx, y + .5, cz, 9, 7, [.1, .6, .75], .55); for (let i = 0; i < 4; i++) m.box(cx - 3.3 + i * 2.2, y, cz + 4, .8, .4, 1.9, 0xe4dccc); }
   }
@@ -80,7 +80,7 @@ const W = (() => {
     const cx = 0, cz = 0, x0 = -w / 2, x1 = w / 2, z0 = -d / 2, z1 = d / 2, col = opt.col || pick(walls), rf = pick(roofs);
     m.box(cx, 0, cz, w, h, d, col, 1, rf);
     m.box(cx, h, cz, w + .4, .6, d + .4, 0x8a8580, 0, rf); m.box(cx, h + .6, cz, w - 1, .02, d - 1, rf, 0, rf);
-    roof(m, g, x0, x1, z0, z1, h + .62, cx, cz, w, d, opt.sign != null);
+    roof(m, g, x0, x1, z0, z1, h + .62, cx, cz, w, d, opt.sign != null || opt.plain);
     for (const [nx, nz] of opt.faces || []) {
       const fw = nx ? d : w, px = nx > 0 ? x1 + .12 : nx < 0 ? x0 - .12 : cx, pz = nz > 0 ? z1 + .12 : nz < 0 ? z0 - .12 : cz;
       if (opt.sign != null || R() < .5) { const sw = Math.min(fw - 2, 13), k = opt.sign != null ? opt.sign : 1 + Math.floor(R() * 15); sign(m, k, px, 4.1, pz, sw, sw * .17, nx, nz); g.glow(px + nx * 3, .22, pz + nz * 3, nx ? 4 : sw * .6, nz ? 4 : sw * .6, GFX.hex([0xffb04a, 0xff4f7e, 0x19b5c5][k % 3]), .5); }
@@ -209,7 +209,7 @@ const W = (() => {
         const m = L.c, s = L.s, g = L.g, brick = 0x8a4a3a, cap = 0xb8aea0, dark = 0x2a2c31;
         s.flat(-27, 6, -15, 15, .12, 0x7d766e); s.flat(-3.5, 3.5, -4.5, 15, .14, 0x5c5854, 0); s.flat(-3.7, 3.7, 14.9, 19, .19, 0x5c5854, 0); s.flat(-25.6, -8, 3.4, 13.6, .14, 0x4a6b2c); s.flat(-8, -3.5, 5, 6.4, .15, 0x9a9084);
         // the house behind the yard
-        const B = { c: new GFX.Mesh(), g: new GFX.Mesh() }; building(B.c, B.g, 21.6, 10, 9, { col: 0x9a5a44 }); for (const k of ['c', 'g']) { const v = B[k].v; for (let i = 0; i < v.length; i += 14) { v[i] -= 16.2; v[i + 2] -= 10; } for (let i = 0; i < v.length; i++) L[k].v.push(v[i]); }
+        const B = { c: new GFX.Mesh(), g: new GFX.Mesh() }; building(B.c, B.g, 21.6, 10, 9, { col: 0x9a5a44, plain: true }); for (const k of ['c', 'g']) { const v = B[k].v; for (let i = 0; i < v.length; i += 14) { v[i] -= 16.2; v[i + 2] -= 10; } for (let i = 0; i < v.length; i++) L[k].v.push(v[i]); }
         // its ground floor: a door with a canopy and windows instead of shops
         m.box(-16.2, 0, -4.92, 21.8, 3.6, .3, 0x8f5340); m.box(-16.2, 3.6, -4.86, 22, .2, .5, cap); m.box(-10, 0, -4.72, 1.7, 2.7, .12, cap); m.box(-10, 0, -4.64, 1.3, 2.45, .1, 0x2f5a5e); m.box(-10, 2.85, -4.2, 2.6, .14, 1.3, 0x3a3d43); m.box(-10, .12, -4.1, 2, .12, 1.1, cap); g.glow(-10, .2, -3.6, 5, 4, [1, .72, .4], .45);
         [-24.6, -21, -17.4, -13.8].forEach((x, i) => { m.box(x, .95, -4.74, 2, 1.7, .12, cap); m.box(x, 1.07, -4.68, 1.76, 1.46, .1, i % 2 ? 0xffd9a0 : 0x26323a, i % 2 ? 2 : 0); m.box(x, 1.07, -4.62, .08, 1.46, .06, cap); });
@@ -237,7 +237,7 @@ const W = (() => {
         const m = L.c, s = L.s, g = L.g, wall = 0xb9b2a6, trim = 0xd9a441, dark = 0x2a2c31;
         s.flat(-4, 4, -4.5, 22.9, .05, 0x4d4a47, 0); s.flat(-15, -5.4, -4.5, 3, .05, 0x55514e, 0);
         // walls, roof and the beam over the doors; hollow behind the open one
-        m.box(-4.7, 0, -9.75, 1.4, 4.1, 10.5, wall); m.box(4.35, 0, -9.75, 1.3, 4.1, 10.5, wall); m.box(-5, 0, -14.8, 20, 4.1, .4, wall); m.box(-10.2, 0, -10, 9.6, 4.1, 9.6, wall); m.box(-5, 3, -4.75, 20, 1.1, .5, wall); m.box(-14.6, 0, -4.8, .8, 3.1, .6, wall); m.box(-5, 4.1, -9.75, 20.3, .3, 11, 0x5a5d62, 0, 0x55585e); m.box(-5, 4.4, -4.3, 20.3, .5, .3, trim); m.box(-5, 4.4, -15.1, 20.3, .4, .3, trim); m.box(5, 4.4, -9.75, .3, .4, 10.8, trim); m.box(-5, 3.05, -4.42, 20, .1, .16, trim);
+        m.box(-4.9, 0, -9.75, 2.4, 4.1, 10.5, wall); m.box(4.35, 0, -9.75, 1.3, 4.1, 10.5, wall); m.box(-5, 0, -14.8, 20, 4.1, .4, wall); m.box(-10.2, 0, -10, 9.6, 4.1, 9.6, wall); m.box(-5, 3, -4.75, 20, 1.1, .5, wall); m.box(-14.35, 0, -4.8, 1.3, 3.1, .6, wall); m.box(-5, 4.1, -9.75, 20.3, .3, 11, 0x5a5d62, 0, 0x55585e); m.box(-5, 4.4, -4.3, 20.3, .5, .3, trim); m.box(-5, 4.4, -15.1, 20.3, .4, .3, trim); m.box(5, 4.4, -9.75, .3, .4, 10.8, trim); m.box(-5, 3.05, -4.42, 20, .1, .16, trim);
         for (const [u, v] of [[-11, -9], [-7.6, -12]]) { m.box(u, 4.4, v, 1.9, 1, 1.6, 0x8a8f94); m.box(u, 5.4, v, 1.2, .08, 1, 0x3a3d42); } m.box(1.2, 4.4, -10, 4.4, .3, 2.6, 0x3a3c40); m.box(1.2, 4.7, -10, 4, .04, 2.2, 0xbfd6e6); sign(m, 0, -9.9, 4.75, -4.1, 8.6, 1.55, 0, 1); m.box(-9.9, 4.6, -4.35, 9, 1.8, .3, dark);
         // the shut door, with a row of windows
         m.box(-9.9, 0, -4.7, 7.6, 3.02, .2, 0x5f6e78); for (let y = .3; y < 3; y += .45) m.box(-9.9, y, -4.58, 7.6, .06, .06, 0x46525b); for (let i = 0; i < 4; i++) m.box(-12.75 + i * 1.9, 1.72, -4.56, 1.4, .32, .06, 0xffe2b0, 2);

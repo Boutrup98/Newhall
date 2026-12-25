@@ -124,15 +124,37 @@ const fmt = t => Math.floor(t / 60) + ':' + (t % 60 < 10 ? '0' : '') + (t % 60).
 // Jobs --------------------------------------------------------------------------
 function spot(minD, maxD, from) { for (let k = 0; k < 400; k++) { const e = W.edges[Math.floor(Math.random() * W.edges.length)]; if (e.kind === 'hwy' || e.s1 - e.s0 < 30) continue; const s = e.s0 + 10 + Math.random() * (e.s1 - e.s0 - 20), sd = Math.random() < .5 ? 1 : -1, p = MAP.at(e, s, sd * e.lanes[0]), t = { x: p.x, z: p.z, name: e.name }, d = dist(t, from); if (Math.abs(MAP.riverDist(p.x, p.z)) > 34 && d > minD && d < maxD) return t; } return { ...W.loc.home, name: 'Linden Way' }; }
 const roadLen = t => MAP.length(W.gps(W.loc.garage.x, W.loc.garage.z, t.x, t.z));
-const JOBS = {
-  delivery(k) { const t = spot(260, 1350, W.loc.garage), car = k || ['corvid', 'kestrel', 'dorado', 'sable'][Math.floor(Math.random() * 4)]; const d = roadLen(t); park(); G.p = mkCar(car, Math.floor(Math.random() * 8), W.loc.garage.x, W.loc.garage.z, W.loc.garage.h); snapCam(); G.mission = { type: 'delivery', title: 'Deliver the ' + CARS.list[car].name, sub: 'Bring it to ' + t.name + '. No scratches.', target: t, time: d / 14 + 25, t0: d / 14 + 25, base: 450 + d * .5 }; UI.toast(G.mission.title, G.mission.sub); },
-  pickup() { const t = spot(260, 1200, W.loc.garage), car = ['dorado', 'mulebox', 'kestrel', 'hauler'][Math.floor(Math.random() * 4)]; const d = roadLen(t); G.mission = { type: 'pickup', phase: 0, car, paint: Math.floor(Math.random() * 8), title: 'Pick up a ' + CARS.list[car].name, sub: "It's parked on " + t.name, target: t, d, base: 550 + d * .5 }; G.wrecks = [ghost(car, G.mission.paint, t.x, t.z, 0)]; UI.toast(G.mission.title, G.mission.sub); },
-  locate() { const a = W.alleys.filter(a => dist(a, W.loc.garage) > 130 && dist(a, W.loc.garage) < 1300 && dist(a, G.lastFind || { x: -999, z: 0 }) > 60), t = a[Math.floor(Math.random() * a.length)], car = ['dorado', 'kestrel', 'vanta', 'sable'][Math.floor(Math.random() * 4)], n = W.nearestEdge(t.x, t.z).e.name, an = Math.random() * 6.28, r = 45 * Math.random(); G.lastFind = t; G.mission = { type: 'locate', car, title: 'Find the lost ' + CARS.list[car].name, sub: 'Last seen off the road near ' + n, target: null, hide: t, zone: { x: t.x + Math.cos(an) * r, z: t.z + Math.sin(an) * r, r: 85 }, base: 1100, beep: 0 }; G.wrecks = [ghost(car, 4 + Math.floor(Math.random() * 3), t.x, t.z, t.h)]; UI.toast(G.mission.title, G.mission.sub); G.waypoint = null; },
+const any = a => a[Math.floor(Math.random() * a.length)], cname = k => CARS.list[k].name;
+// What a job needs: Henry writes about it first, and it starts when you say yes
+const OFFER = {
+  delivery() { const t = spot(260, 1350, W.loc.garage), d = roadLen(t); return { type: 'delivery', car: any(['corvid', 'kestrel', 'dorado', 'sable']), paint: Math.floor(Math.random() * 8), t, d, base: 450 + d * .5 }; },
+  pickup() { const t = spot(260, 1200, W.loc.garage), d = roadLen(t); return { type: 'pickup', car: any(['dorado', 'mulebox', 'kestrel', 'hauler']), paint: Math.floor(Math.random() * 8), t, d, base: 550 + d * .5 }; },
+  locate() { const t = any(W.alleys.filter(a => dist(a, W.loc.garage) > 130 && dist(a, W.loc.garage) < 1300 && dist(a, G.lastFind || { x: -999, z: 0 }) > 60)); G.lastFind = t; return { type: 'locate', car: any(['dorado', 'kestrel', 'vanta', 'sable']), paint: 4 + Math.floor(Math.random() * 3), t: { x: t.x, z: t.z, h: t.h, name: W.nearestEdge(t.x, t.z).e.name }, base: 1100 }; },
 };
+const JOBS = {
+  fetch(o) { G.mission = { type: 'delivery', fetch: o, title: 'Get the ' + cname(o.car), sub: "It's at City Motors", target: { ...W.loc.garage } }; UI.toast(G.mission.title, G.mission.sub); }, // first to the garage in your own car
+  delivery(o = OFFER.delivery()) { const { t, d, car } = o; park(); G.p = mkCar(car, o.paint, W.loc.garage.x, W.loc.garage.z, W.loc.garage.h); snapCam(); G.mission = { type: 'delivery', title: 'Deliver the ' + cname(car), sub: 'Bring it to ' + t.name + '. No scratches.', target: t, time: d / 14 + 25, t0: d / 14 + 25, base: o.base }; UI.toast(G.mission.title, G.mission.sub); },
+  pickup(o = OFFER.pickup()) { const { t, d, car, paint } = o; G.mission = { type: 'pickup', phase: 0, car, paint, title: 'Pick up a ' + cname(car), sub: "It's parked on " + t.name, target: t, d, base: o.base }; G.wrecks = [ghost(car, paint, t.x, t.z, 0)]; UI.toast(G.mission.title, G.mission.sub); },
+  locate(o = OFFER.locate()) { const { t, car } = o, an = Math.random() * 6.28, r = 45 * Math.random(); G.mission = { type: 'locate', car, title: 'Find the lost ' + cname(car), sub: 'Last seen off the road near ' + t.name, target: null, hide: t, zone: { x: t.x + Math.cos(an) * r, z: t.z + Math.sin(an) * r, r: 85 }, base: o.base, beep: 0 }; G.wrecks = [ghost(car, o.paint, t.x, t.z, t.h)]; UI.toast(G.mission.title, G.mission.sub); G.waypoint = null; },
+};
+// Henry at City Motors writes now and then while you drive around without a job. Unanswered jobs go away after a while.
+const HENRY = {
+  delivery: [(c, s) => `A customer wants the ${c} back today. It's here at City Motors. No scratches, please.`, (c, s) => `The ${c} is ready. Can you drive it over to ${s}? The owner is waiting.`, (c, s) => `I have a ${c} here that needs to go to ${s}. Take good care of it.`],
+  pickup: [(c, s) => `There's a ${c} parked on ${s}. Can you bring it here to me?`, (c, s) => `I just bought a ${c}. It's on ${s}. Drive it to City Motors for me.`],
+  locate: [(c, s) => `Someone lost a ${c} near ${s}. Find it and the money is yours.`, (c, s) => `A ${c} is missing. It was last seen near ${s}. It's clamped, so bring some patience.`],
+};
+function say(text, more) { const C = G.S.chat || (G.S.chat = []); C.push({ text, t: DAY.text(G.S.time), ...more }); if (C.length > 24) C.shift(); }
+function offerJob(type) {
+  const S = G.S, k = type || any(['delivery', 'pickup', 'locate'].filter(k => k !== S.lastOffer)), o = OFFER[k](), c = cname(o.car), km = (o.d / 1000).toFixed(1) + ' km'; S.lastOffer = k; S.offer = { ...o, left: 240, seen: false };
+  say(any(HENRY[k])(c, o.t.name), { open: true, pay: Math.round(o.base / 10) * 10, job: k === 'delivery' ? 'Delivery to ' + o.t.name : k === 'pickup' ? 'Pickup on ' + o.t.name : 'Find a ' + c, info: k === 'delivery' ? km + ', full pay without damage' : k === 'pickup' ? km + ' back to City Motors' : 'Somewhere near ' + o.t.name }); G.pill = 8; SND.fx('beep'); G.save();
+}
+function closeOffer(st) { const c = (G.S.chat || []).find(c => c.open); if (c) { c.open = false; c.st = st; } G.S.offer = null; G.henry = 50 + Math.random() * 100; G.save(); }
+function answer(yes) { const o = G.S.offer; if (!o || G.mission) return; say(yes ? 'On my way' : 'Not now', { me: 1 }); closeOffer(yes ? 'Accepted' : ''); if (yes) JOBS[o.type === 'delivery' ? 'fetch' : o.type](o); }
+function stepHenry(dt) { const S = G.S; if (G.mission) return; if (S.offer) { G.pill -= dt; if ((S.offer.left -= dt) < 0) closeOffer('Too late'); } else if ((G.henry -= dt) < 0) offerJob(); }
 const ghost = (k, paint, x, z, h) => ({ ...mkCar(k, paint, x, z, h), hx: 2.4, hz: 1.2, cs: Math.cos(h), sn: Math.sin(h), H: 1.4, wreck: 1 });
 function park() { if (G.p.own) G.p.own.cond = G.p.cond; }
-function finishJob(pay, rows, own, then) { const S = G.S; pay = Math.round(pay / 10) * 10; S.money += pay; S.jobs++; S.done[G.mission.type] = (S.done[G.mission.type] || 0) + 1; G.mission = null; G.wrecks = []; if (own) { const o = own === true ? { x: G.p.x, z: G.p.z, h: G.p.h } : own; G.p = ownCar(o.x, o.z, o.h); snapCam(); } G.save(); SND.fx('cash'); UI.result('Job done', [...rows, ['Paid', money(pay)]], then); }
-function failJob(why) { const M = G.mission; G.mission = null; G.wrecks = []; if (!G.p.own) { G.p = ownCar(G.p.x, G.p.z, G.p.h); } G.waypoint = null; SND.fx('lose'); UI.result('Job lost', [['Reason', why]]); }
+function finishJob(pay, rows, own, then) { const S = G.S; pay = Math.round(pay / 10) * 10; S.money += pay; S.jobs++; S.done[G.mission.type] = (S.done[G.mission.type] || 0) + 1; G.mission = null; G.wrecks = []; if (own) { const o = own === true ? { x: G.p.x, z: G.p.z, h: G.p.h } : own; G.p = ownCar(o.x, o.z, o.h); snapCam(); } G.save(); say(any(['Nice work. ', 'Perfect. ', 'Thanks. ']) + money(pay) + ' is yours.'); G.save(); SND.fx('cash'); UI.result('Job done', [...rows, ['Paid', money(pay)]], then); }
+function failJob(why) { const M = G.mission; G.mission = null; G.wrecks = []; if (!G.p.own) { G.p = ownCar(G.p.x, G.p.z, G.p.h); } G.waypoint = null; say(/wreck/.test(why) ? 'You wrecked it? Then there is no money.' : "Never mind, I'll find someone else."); SND.fx('lose'); UI.result('Job lost', [['Reason', why]]); }
 function stepMission(dt) {
   const M = G.mission, p = G.p; if (!M) return;
   if (M.time !== undefined) { M.time -= dt; if (M.time < -25) return failJob('The customer gave up waiting'); }
@@ -168,10 +190,10 @@ function discover() {
   if (p.landed) { const t = p.landed; p.landed = 0; const r = W.ramps.find(r => dist(r, p) < 60); if (r && t > .5 && !S.ramps.includes(r.id)) { S.ramps.push(r.id); S.money += 150; SND.fx('cash'); UI.toast(r.name, 'Jump ' + S.ramps.length + ' of ' + W.ramps.length + ', bonus ' + money(150)); G.save(); } }
 }
 function toWorld(x, z, h) { G.p = ownCar(x, z, h); G.mode = 'drive'; G.race = null; G.mission = null; G.wrecks = []; G.bars = []; G.traffic.forEach(t => spawnTraffic(t)); snapCam(); G.route = G.lane = null; G.past = []; UI.hud(true); }
-function start() { const Y = W.loc.yard, p = Y.at(0, 7); toWorld(p.x, p.z, Y.a + Math.PI / 2); }
+function start() { G.pill = 0; G.henry = G.S.jobs ? 20 + Math.random() * 60 : 16; const Y = W.loc.yard, p = Y.at(0, 7); toWorld(p.x, p.z, Y.a + Math.PI / 2); }
 // Home and the garage in the city: the door opens when you come close, and short scenes show the car driving in and out. A tap skips them.
 let door = 0, site = null; // the closer of the two, and how far its door is open
-const atShop = () => site === W.loc.shop, bringing = () => !!G.mission && G.mission.type === 'pickup' && !!G.mission.phase;
+const atShop = () => site === W.loc.shop, bringing = () => !!G.mission && (!!G.mission.fetch || (G.mission.type === 'pickup' && !!G.mission.phase));
 function setSite(Y) { if (site !== Y) { site = Y; door = 0; } return Y; }
 const inYard = p => { const Y = site || W.loc.yard, o = Y.at(0, 0), x = p.x - o.x, z = p.z - o.z, c = Math.cos(Y.a), s = Math.sin(Y.a); return { u: x * c + z * s, v: -x * s + z * c, a: wrap(p.h - Y.a + Math.PI / 2) }; }; // a = 0 is straight into the garage
 function garageDoor(dt) {
@@ -182,7 +204,7 @@ function garageDoor(dt) {
 }
 function scene(C) { G.cut = { t: 0, s: 0, ...C }; G.mode = 'cut'; G.route = G.lane = null; G.p.w = G.p.lean = G.p.roll = G.p.pitch = 0; UI.scene(true); }
 function arrive() { // what waits behind the door
-  if (!atShop()) return UI.home(); if (!bringing()) return UI.garage(); const e = site.at(0, 7); payJob({ x: e.x, z: e.z, h: site.a + Math.PI / 2 }, () => UI.fade(() => driveOut(W.loc.shop)));
+  if (!atShop()) return UI.home(); if (!bringing()) return UI.garage(); if (G.mission.fetch) { JOBS.delivery(G.mission.fetch); UI.hush(); return driveOut(W.loc.shop); } const e = site.at(0, 7); payJob({ x: e.x, z: e.z, h: site.a + Math.PI / 2 }, () => UI.fade(() => driveOut(W.loc.shop)));
 }
 function driveIn() {
   const p = G.p, Y = site, q = inYard(p); if (G.cut || Math.abs(q.a) > 1.4 || q.v < -4) { G.mode = 'cut'; return UI.fade(arrive); }
@@ -288,7 +310,7 @@ function tick(dt) {
   if (p.slip > 4.5 && p.y < .1) { const F = [Math.cos(p.h), Math.sin(p.h)]; for (const o of [-.85, .85]) { const x = p.x - F[0] * 1.5 - F[1] * o, z = p.z - F[1] * 1.5 + F[0] * o; G.skids.push({ x, z, h: Math.atan2(p.vz, p.vx), l: speed(p) * dt * .62 + .1, k: skN++ }); } if (G.skids.length > 260) G.skids.splice(0, 2); skidDirty = true; if (Math.random() < .3) puff(p.x - F[0] * 2, .4, p.z - F[1] * 2, 0xe9ddf5, .9); }
   if (WX.st.wet > .4 && p.y < .1 && speed(p) > 11 && Math.random() < .5 * WX.st.wet) { const f = [Math.cos(p.h), Math.sin(p.h)], o = Math.random() < .5 ? .8 : -.8; puff(p.x - f[0] * 2.2 - f[1] * o, .3, p.z - f[1] * 2.2 + f[0] * o, 0xd8e0ea, .55 + speed(p) * .012, .45); }
   if (p.cond < 40 && Math.random() < .12) puff(p.x + Math.cos(p.h) * 1.8, 1.2, p.z + Math.sin(p.h) * 1.8, 0x5a4a72, .9, 1);
-  if (R) stepRace(dt); else { G.traffic.forEach(t => { stepTraffic(t, dt); if (t.live && Math.abs(t.x - p.x) < 7 && Math.abs(t.z - p.z) < 7) carCar(p, t); }); stepMission(dt); if (G.mode === 'drive') discover(); }
+  if (R) stepRace(dt); else { G.traffic.forEach(t => { stepTraffic(t, dt); if (t.live && Math.abs(t.x - p.x) < 7 && Math.abs(t.z - p.z) < 7) carCar(p, t); }); stepMission(dt); if (G.mode === 'drive') { stepHenry(dt); discover(); } }
 }
 function gpsTick() { if (G.mode !== 'drive') return; const past = driven(); const M = G.mission; let t = M ? M.target || (M.zone && !(M.sig > 0) ? M.zone : null) : G.waypoint; if (!M && G.waypoint && dist(G.p, G.waypoint) < 14) G.waypoint = t = null; G.route = t ? W.gps(G.p.x, G.p.z, t.x, t.z, G.p.h) : null; if (G.route && G.route.length > 1) { const n = W.nearestEdge(G.p.x, G.p.z); if (n.d < n.e.w + 3) G.route[0] = { x: n.x, z: n.z }; } G.past = G.route && past.length && dist(past[past.length - 1], G.route[0]) < 5 ? past : []; G.lane = G.route && G.route.length > 1 ? lanePath(G.past, G.route, 2.3) : null; }
 function frame(now) {
