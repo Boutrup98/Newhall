@@ -236,6 +236,11 @@ function guide(a) {
   const e = .9 / (G.style ? G.style.expo : 1), n = P.length; for (const dark of [1, 0]) P.forEach((q, i) => chevron(a, q, dark ? .16 : 0, dark ? [0, 0, 0] : [1, .14, .02], Math.min(1, (n - i) / (n * .5)) * (dark ? .55 : 1), dark ? .26 : .29, dark ? 1 : e));
 }
 // The car on its own, for the garage and home screens
+// The car picker: a slowly turning platform. Changing car gives it a push.
+function drawTable(dt) {
+  const s = G.show, S = DAY.style(12); S.shadow = false; S.wet = S.rain = 0; S.bloom = .05; S.fogC = [.03, .03, .035]; S.fogD = 9e9; S.expo = 1.05; GFX.setStyle(S); s.a += dt * (.22 + s.push); s.push *= Math.exp(-3.2 * dt);
+  const I = GFX.model(0, 0, 0), P = CARS.props; G.view = { eye: [0, 3.75, 11], at: [0, .2, 0], fov: .575, time: 0, ground: [], walls: [], mirror: [], glows: [P.pool], glowItems: [], blobs: [{ buf: P.blob, m: GFX.model(0, -.19, 0, s.a) }], items: [{ buf: P.floor, m: I }, { buf: P.table, m: GFX.model(0, 0, 0, s.a) }, { buf: CARS.buf[CARS.list[s.k].body], m: GFX.model(0, 0, 0, s.a, 0, 0, CARS.SC), tint: rgb[s.paint] }], cut: 1 }; GFX.render(G.view);
+}
 function drawShow() {
   const w = innerWidth, h = innerHeight, as = w / h, por = as < 1, t = Math.max(.275, .43 / as), S = DAY.style(12); S.shadow = false; S.wet = 0; S.rain = 0; S.bloom = .08; S.fogC = [.03, .03, .035]; S.fogD = 9e9; GFX.setStyle(S);
   const E = [5.6, 2.2, 6.4], A = [0, .62, 0], f = [-5.6, -1.58, -6.4], d = Math.hypot(...f), F = f.map(v => v / d), rl = Math.hypot(F[2], F[0]), R = [-F[2] / rl, 0, F[0] / rl], nx = por ? 0 : .31, ny = por ? .4 : .03, dx = nx * t * as * d, dy = ny * t * d, sh = v => [v[0] - R[0] * dx, v[1] - dy, v[2] - R[2] * dx], c = CARS.list[G.show.k];
@@ -243,7 +248,7 @@ function drawShow() {
 }
 function draw(dt) {
   if (G.flat) return; // a full page map covers the world
-  if (G.show) return drawShow();
+  if (G.show) return G.show.table ? drawTable(dt) : drawShow();
   const v = view(dt), items = [], gl = [], blobs = [], cx = v.at[0], cz = v.at[2], C = (c0, sh) => { const live = !c0.wreck && ahead > 0, c = live ? { x: c0.x + (c0.vx || 0) * ahead, z: c0.z + (c0.vz || 0) * ahead, y: c0.y, h: c0.h + (c0.w || 0) * ahead, pitch: c0.pitch, roll: c0.roll, lean: c0.lean, s: c0.s, paint: c0.paint, wreck: c0.wreck } : c0; const m = GFX.model(c.x, c.y + (c.roll ? 1.0 * (1 - Math.cos(c.roll)) : 0) + .01, c.z, c.h, c.pitch, c.roll + c.lean, CARS.SC); const lod = c0 !== G.p && Math.hypot(c.x - cx, c.z - cz) > 30 ? '-lo' : ''; if (c.y < 2.5) blobs.push({ buf: CARS.props.blob, m: GFX.model(c.x, c.y, c.z, c.h) }); items.push({ mirror: Math.abs(c.x - cx) + Math.abs(c.z - cz) < 60, lo: CARS.buf[c.s.body + '-lo'], buf: CARS.buf[c.s.body + lod], m, tint: rgb[c.paint] }); if (!c.wreck && !c.roll) gl.push({ buf: CARS.props.cone, m: GFX.model(c.x, 0, c.z, c.h) }); };
   const near = (o, r) => Math.abs(o.x - cx) < r && Math.abs(o.z - cz) < r, far = G.mode === 'title' ? 180 : 95;
   for (const k of W.knockNear(cx, cz, 100)) if (!(k.t !== 'lamp' && G.mode === 'title') && near(k, k.t === 'lamp' ? 75 : 55)) items.push({ buf: CARS.props[k.t], m: GFX.model(k.x, k.y || 0, k.z, k.h, k.down ? k.r : 0) });

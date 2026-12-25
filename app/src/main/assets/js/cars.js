@@ -50,6 +50,12 @@ const CARS = (() => {
     props.barrier = mk(m => { for (let i = -3; i <= 3; i++) m.box(0, .5, i * 2.2, .4, .7, 2.2, i & 1 ? 0xfff6df : 0xff4f5e); for (const z of [-6.6, -2.2, 2.2, 6.6]) { m.box(0, 0, z, .9, .5, .3, 0x3a2a50); m.box(0, 1.2, z, .3, .35, .3, 0xffc531, 2); } });
     props.arrow = mk(m => { m.fr(-1.1, 1.1, -1.1, 1.1, 1.8, -1.1, 1.1, -1.1, 1.1, 1.81, 0xff6a2b, 2); m.fr(-.05, .05, -.05, .05, 0, -1.1, 1.1, -1.1, 1.1, 1.8, 0xff6a2b, 2); });
     props.door = mk(m => { m.box(0, 0, 0, .14, 3.02, 7.4, 0x5f6e78); for (let y = .3; y < 3; y += .45) m.box(-.08, y, 0, .06, .06, 7.4, 0x46525b); m.box(-.1, .35, 0, .08, .1, .7, 0x24282e); });
+    // the turntable in the car picker: a disc with marks and lit arcs, and the dark floor around it
+    const HOT = [1, .2, .03], ring = (m, r0, r1, a0, a1, y, c, mt = 0) => { const n = Math.max(1, Math.ceil((a1 - a0) / .06)), q = (r, i) => { const t = a0 + (a1 - a0) * i / n; return [r * Math.cos(t), y, r * Math.sin(t)]; }; for (let i = 0; i < n; i++) for (const p of [q(r0, i), q(r1, i + 1), q(r1, i), q(r0, i), q(r0, i + 1), q(r1, i + 1)]) m.vx(p, [0, 1, 0], c, mt); };
+    const rim = (m, r, y0, y1, c, mt = 0) => { for (let i = 0; i < 96; i++) { const q = (k, y) => [r * Math.cos(k * .06545), y, r * Math.sin(k * .06545)], N = k => [Math.cos(k * .06545), 0, Math.sin(k * .06545)]; for (const [k, y] of [[i, y0], [i + 1, y1], [i + 1, y0], [i, y0], [i, y1], [i + 1, y1]]) m.vx(q(k, y), N(k), c, mt); } };
+    props.table = mk(m => { ring(m, 0, 3.7, 0, 6.2832, 0, 0x2c2e33); rim(m, 3.7, -.22, 0, 0x1a1b1f); rim(m, 3.71, -.09, -.05, HOT, 2); ring(m, 3.33, 3.39, 0, 6.2832, .012, 0x54575e); for (const o of [0, 3.1416]) for (const [a, b] of [[0, 1.25], [1.35, 1.5], [1.6, 1.66]]) ring(m, 3.29, 3.42, a + o, b + o, .02, o ? HOT : 0xffffff, 2); for (let i = 0; i < 48; i++) ring(m, 3.55, 3.64, i * .1309, i * .1309 + .018, .012, 0x6a6d74); });
+    props.floor = mk(m => { m.flat(-30, 30, -30, 20, -.22, 0x1a1b1f, 0); for (let x = -24; x <= 24; x += 4) m.quad([x - .02, -.215, 14], [x + .02, -.215, 14], [x + .02, -.215, -30], [x - .02, -.215, -30], 0x26272c, 0); });
+    props.pool = mk(m => { m.glow(0, -.2, .2, 7.6, 6.4, [1, .62, .4], .16); m.glow(0, .03, 0, 3.6, 3.6, [1, .95, .88], .16); });
     props.pillar = mk(m => m.box(0, 0, 0, .7, 7, .7, 0xffffff, 2));
     props.beam = mk(m => m.box(0, 7, 0, .5, 1, 16, 0xff6a2b, 2));
     const cone = new GFX.Mesh(); cone.glow(7, .24, 0, 6.5, 2.8, [1, .85, .5], .55); cone.glow(-3, .24, 0, 1.3, 1.1, [1, .05, .05], .22); props.cone = cone.build();
