@@ -33,18 +33,18 @@ const W = (() => {
 
 
   // sign atlas --------------------------------------------------------------
-  const signs = ['CITY MOTORS', 'NOODLE KING', 'HILLTOP 4X4', 'PAWN & LOAN', 'CLUB VIOLET', 'LUCKY TYRES', 'BRICK LANE BAKERY', 'BELMONT CARS', 'HOTEL ORIEL', 'NEWHALL RADIO', 'TANNERY GYM', 'VINYL VAULT', 'ALL NIGHT LAUNDRY', 'CAFE LANTERN', 'QUAY CINEMA', 'KEBAB PALACE'];
+  const signs = ['CITY MOTORS', 'NOODLE KING', 'HILLTOP CARS', 'PAWN & LOAN', 'CLUB VIOLET', 'LUCKY TYRES', 'BRICK LANE BAKERY', 'BELMONT CARS', 'HOTEL ORIEL', 'NEWHALL RADIO', 'TANNERY GYM', 'VINYL VAULT', 'ALL NIGHT LAUNDRY', 'CAFE LANTERN', 'QUAY CINEMA', 'KEBAB PALACE'];
   const sc = [['#ff9d2e', '#1a0d04'], ['#0c0a14', '#ff4d7a'], ['#0c0a14', '#35e0d6'], ['#f4efe6', '#1a1720'], ['#0c0a14', '#c08cff'], ['#0c0a14', '#ffb347'], ['#d92c4a', '#fff4ec'], ['#12305c', '#e8f0ff']];
   function atlas() {
     const c = document.createElement('canvas'); c.width = c.height = 2048; const g = c.getContext('2d'); g.scale(2, 2);
-    signs.forEach((t, i) => { const y = i * 64, [b, f] = sc[i % 8]; g.fillStyle = b; g.fillRect(0, y, 1024, 64); g.fillStyle = f; g.font = '800 40px Montserrat, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.save(); g.translate(512, y + 34); g.scale(2.2, 1); g.fillText(t, 0, 0, 430); g.restore(); });
+    signs.forEach((t, i) => { const y = i * 64, own = i === 0 || i === 2 || i === 7, [b, f] = own ? ['#15171c', '#f4f3ef'] : sc[i % 8]; g.fillStyle = b; g.fillRect(0, y, 1024, 64); g.fillStyle = f; g.font = '800 40px Montserrat, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.save(); g.translate(512, y + 34); g.scale(2.2, 1); g.fillText(t, 0, 0, 430); g.restore(); });
     GFX.texture(c);
   }
   function sign(m, k, x, y, z, w, h, nx, nz) {
     const rx = nz, rz = -nx, v1 = 1 - k * 64 / 1024, v0 = v1 - 64 / 1024, a = [x - rx * w / 2, y, z - rz * w / 2], b = [x + rx * w / 2, y, z + rz * w / 2];
     m.quad(a, b, [b[0], y + h, b[2]], [a[0], y + h, a[2]], 0xffffff, 5, [[0, v0], [1, v0], [1, v1], [0, v1]], [1, 1]);
   }
-  const ad = k => k === 2 || k === 7 ? k + 1 : k; // the dealers' own signs hang only on the dealers
+  const ad = k => k === 0 || k === 2 || k === 7 ? k + 1 : k; // the dealers' own signs hang only on the dealers
   const walls = [0x8f5a4c, 0xa98560, 0x5f7f80, 0x7d6070, 0xb8a488, 0x6f7a94, 0xa07068, 0x8a8494, 0xb59468, 0x6d8490];
   const roofs = [0x4a4a50, 0x565258, 0x434650, 0x5c5450];
   const alleys = [], ramps = [], display = [], loc = { dealers: [] }, gates = [];
@@ -201,28 +201,49 @@ const W = (() => {
 
   // A dealer: a workshop with one open bay to drive into, and cars for sale of one kind. u, v count from in front of the open door
   function dealer(at, a, name, kind, sells, out) { const c = at(-5, -9.75), t = at(-14.2, -2.6), d = at(6.6, -9), Y = { at, a, name, kind, sells, door: { ...at(0, -4.6), h: a - Math.PI / 2 }, ...at(0, 1.5), h: a + Math.PI / 2 }; solid(c.x, c.z, 10, 5.25, a, 4.5); solid(t.x, t.z, .6, 1.3, a, 1); solid(d.x, d.z, .8, 2.2, a, 1.5); gates.push(at(0, out)); loc.dealers.push(Y); return Y; }
-  // a dealer on its own plot beside a road, with four of its cars on show
-  function roadside(find, sd, name, kind, sells, cars, look) {
-    const [e, s] = find, o = M.at(e, s, sd * (e.w + 20)), a = sd > 0 ? o.h + Math.PI : o.h, at = (u, v) => ({ x: o.x + Math.cos(a) * u - Math.sin(a) * v, z: o.z + Math.sin(a) * u + Math.cos(a) * v }), c = at(0, 0), keep = seed; claim(c.x, c.z, 24.5, 17.5, a, 0, true); const Y = dealer(at, a, name, kind, sells, 20);
-    const spots = [[-20.2, 3], [10.6, 4], [15.2, 4], [19.8, 4]]; cars.forEach(([car, paint], i) => { const p = at(...spots[i]); display.push({ x: p.x, z: p.z, h: a + Math.PI / 2, car, paint }); solid(p.x, p.z, 1.3, 2.7, a, 1.4); });
-    put(o.x, o.z, a, L => { const m = L.c, f = L.s, dark = 0x2a2c31; f.flat(-24, 24, -17, 17, .02, look.lot, 0); f.flat(-6.5, 6.5, 16.9, 20.2, .19, look.lot, 0); for (const u of [8.3, 12.9, 17.5, 22.1, -17.9, -22.5]) f.flat(u - .12, u + .12, .6, 7.4, .04, WHITE); workshop(L, look);
-      for (const u of [-23.4, -16, -8.6, 8.6, 16, 23.4]) { m.box(u, 0, 16.4, .25, 3.4, .25, dark); m.box(u, 3.4, 16.4, .5, .4, .5, 0xffdf9e, 2); L.g.glow(u, .2, 14.5, 6, 6, [1, .74, .42], .4); } if (look.hedge) for (const [p, q] of [[-23.6, -8.8], [8.8, 23.6]]) { m.box((p + q) / 2, 0, 15.6, q - p, .8, .7, 0x3f6a38); } else for (const [p, q] of [[-23.4, -8.6], [8.6, 23.4]]) for (const y of [.55, 1.05]) m.box((p + q) / 2, y, 16.4, q - p, .14, .1, 0x7a5a3a);
-      L.g.glow(15, .06, 4, 14, 10, [1, .8, .55], .45); L.g.glow(-20, .06, 3, 6, 7, [1, .8, .55], .35); }); seed = keep; return Y;
+  // All three dealers are the same pavilion on the same plot, so that you know one when you see it: a wide flat roof, a glass front,
+  // a strip on both sides of the way in, and cars for sale beside it. The materials, and how the cars stand, belong to the cars they sell.
+  const LOOKS = {
+    Tuner: { sign: 0, glow: [.12, .7, 1], accent: 0x2fc4ff, roof: 0x3a3d46, edge: 0x1d1f25, wall: 0x2c2f37, post: 0x1d1f25, lot: 0x3b3c42, plate: 0x33353c, ring: 0x1d1f25, strip: 'light', spots: 'lines', cars: [['kite', 0], ['sora', 1], ['ronin', 4], ['hayate', 2], ['strom', 6], ['oni', 3]] },
+    SUV: { sign: 2, glow: [1, .7, .36], accent: 0xffb648, roof: 0x4f7034, edge: 0x7d4f28, wall: 0x8a7a66, post: 0x6b4220, lot: 0x7a6a50, plate: 0x857457, ring: 0x6b4220, strip: 'rocks', spots: 'logs', cars: [['block', 7], ['tarn', 0], ['berg', 4], ['highland', 2], ['orso', 1]] },
+    Luxury: { sign: 7, glow: [1, .85, .6], accent: 0xffe2b0, roof: 0x9b9993, edge: 0xe4e2dc, wall: 0xdcd9d2, post: 0x23262b, lot: 0x8c8983, tile: 1, plate: 0xa8a59e, ring: 0xecebe6, strip: 'pool', spots: 'round', cars: [['monarch', 5], ['kurve', 0], ['tourer', 2], ['saetta', 6]] },
+  };
+  const ringF = (m, u, v, r0, r1, y, col, mt = 4, n = 36) => { for (let i = 0; i < n; i++) { const q = (r, k) => [u + Math.cos(k / n * 6.2832) * r, y, v + Math.sin(k / n * 6.2832) * r]; m.quad(q(r0, i + 1), q(r1, i + 1), q(r1, i), q(r0, i), col, mt); } };
+  const ROUND = [[-20, 6], [-12.4, 6], [12.4, 6], [20, 6]], BAYS = [[-20.2, 6], [-15.8, 6], [-11.4, 6], [11.4, 6], [15.8, 6], [20.2, 6]];
+  function lot(o, a, name, kind, sells) {
+    const T = LOOKS[kind], keep = seed, at = (u, v) => ({ x: o.x + Math.cos(a) * u - Math.sin(a) * v, z: o.z + Math.sin(a) * u + Math.cos(a) * v }), Y = dealer(at, a, name, kind, sells, 21), box = (u, v, hx, hz, h) => { const p = at(u, v); solid(p.x, p.z, hx, hz, a, h); };
+    const on = T.spots === 'round'; T.cars.forEach(([car, paint], i) => { const q = (on ? ROUND : BAYS)[i], p = at(...q); display.push({ x: p.x, y: on ? .3 : T.spots === 'lines' ? .1 : 0, z: p.z, h: a + Math.PI / 2, car, paint }); box(...q, on ? 2.7 : 1.1, 2.7, 1.6); });
+    for (const k of [-1, 1]) { box(k * 6.2, 7.5, 1.5, 6.7, .5); box(k * 16, 14.6, 6.6, .8, .9); } box(7.4, -9, 2.4, 4.4, 4); box(-16, -1.6, .2, .2); box(10, -1.6, .2, .2); box(-8.6, 14.6, .6, .4, 5);
+    put(o.x, o.z, a, L => { const f = L.s; f.flat(-24, 24, -17, 17, T.tile || kind === 'Tuner' ? .12 : .02, T.lot, T.tile ? 4 : 0); f.flat(-6.5, 6.5, 16.9, 20.2, .19, T.lot, 0); pavilion(L, T); }); seed = keep; return Y;
   }
-  // the workshop building; hollow behind the open door, so you can see the car drive in
-  function workshop(L, look) {
-    const m = L.c, s = L.s, g = L.g, { wall, trim } = look, dark = 0x2a2c31;
-    s.flat(-4, 4, -4.5, 22.9, .05, 0x4d4a47, 0); s.flat(-15, -5.4, -4.5, 3, .05, 0x55514e, 0);
-    // walls, roof and the beam over the doors; hollow behind the open one
-    m.box(-4.9, 0, -9.75, 2.4, 4.1, 10.5, wall); m.box(4.35, 0, -9.75, 1.3, 4.1, 10.5, wall); m.box(-5, 0, -14.8, 20, 4.1, .4, wall); m.box(-10.2, 0, -10, 9.6, 4.1, 9.6, wall); m.box(-5, 3, -4.75, 20, 1.1, .5, wall); m.box(-14.35, 0, -4.8, 1.3, 3.1, .6, wall); m.box(-5, 4.1, -9.75, 20.3, .3, 11, 0x5a5d62, 0, 0x55585e); m.box(-5, 4.4, -4.3, 20.3, .5, .3, trim); m.box(-5, 4.4, -15.1, 20.3, .4, .3, trim); m.box(5, 4.4, -9.75, .3, .4, 10.8, trim); m.box(-5, 3.05, -4.42, 20, .1, .16, trim);
-    for (const [u, v] of [[-11, -9], [-7.6, -12]]) { m.box(u, 4.4, v, 1.9, 1, 1.6, 0x8a8f94); m.box(u, 5.4, v, 1.2, .08, 1, 0x3a3d42); } m.box(1.2, 4.4, -10, 4.4, .3, 2.6, 0x3a3c40); m.box(1.2, 4.7, -10, 4, .04, 2.2, 0xbfd6e6); sign(m, look.sign, -9.9, 4.75, -4.1, 8.6, 1.55, 0, 1); m.box(-9.9, 4.6, -4.35, 9, 1.8, .3, dark);
-    // the shut door, with a row of windows
-    m.box(-9.9, 0, -4.7, 7.6, 3.02, .2, 0x5f6e78); for (let y = .3; y < 3; y += .45) m.box(-9.9, y, -4.58, 7.6, .06, .06, 0x46525b); for (let i = 0; i < 4; i++) m.box(-12.75 + i * 1.9, 1.72, -4.56, 1.4, .32, .06, 0xffe2b0, 2);
-    // inside the open bay: a lit concrete floor, benches, tools, a red tool chest and tyres
-    s.flat(-4, 3.7, -14.6, -4.5, .06, 0x8f8b86, 0); for (const u of [-2.6, 2.4]) { m.box(u, 2.9, -9.5, .3, .08, 6, 0xfff0d0, 2); s.flat(u - .1, u + .1, -13.4, -6, .07, 0xd9a030, 0); } g.glow(0, .2, -7.5, 6, 8, [1, .84, .6], .65); m.box(-1.2, .8, -14.25, 4.6, .12, .8, 0x7a5238); m.box(-1.2, 0, -14.3, 4.4, .8, .6, dark); m.box(-1.2, 1.3, -14.55, 4.4, 1.2, .08, 0x35506a); for (let i = 0; i < 8; i++) m.box(-3 + i * .52, 1.5, -14.46, .09, .5 + (i % 3) * .2, .05, 0xd0d4d8); m.box(2.5, 0, -14.1, 1.3, 1.25, .8, 0xb3261e); m.box(2.5, 1.25, -14.1, 1.34, .06, .84, 0x7a1a14);
-    for (const u of [-3.6, 3.4]) m.box(u, 0, -9.4, .25, 2.7, .5, 0x2f6b9a);
-    // outside: lamps over the doors, tyres, oil drums and a rack
-    for (const u of [0, -9.9]) { m.box(u, 3.5, -4.2, .6, .24, .4, 0xffdf9e, 2); g.glow(u, .2, -1, 8, 8, [1, .74, .42], .5); } for (const [u, v, n] of [[-14.2, -3.6, 4], [-14.2, -2.5, 3]]) for (let i = 0; i < n; i++) cyl(m, u, .02 + i * .3, .28 + i * .3, v, .5, 0x1c1d20, 10); for (const [v, c] of [[-10.6, 0x2f5f8a], [-9.6, 0x2f5f8a], [-8.4, 0xb3532a], [-7.4, 0x4a4d52]]) cyl(m, 6.5, 0, 1.2, v, .45, c, 12);
+  const roadside = ([e, s], sd, name, kind, sells) => { const o = M.at(e, s, sd * (e.w + 20)), a = sd > 0 ? o.h + Math.PI : o.h; claim(o.x, o.z, 24.5, 17.5, a, 0, true); return lot(o, a, name, kind, sells); };
+  // a log on the ground, along the plot (1) or across it (0), with light ends
+  const log = (m, u, v, len, r, along) => { const n = 8, at = (e, k, q = r) => { const t = k / n * 6.2832, c = Math.cos(t) * q, y = r + Math.sin(t) * q; return along ? [u + e * len / 2, y, v + c] : [u + c, y, v + e * len / 2]; }, P = []; for (let k = 0; k <= n; k++) P.push(along ? [at(1, k), at(-1, k)] : [at(-1, k), at(1, k)]); m.grid(P, () => [0x6b4524, 4]); for (const e of [-1, 1]) { const Q = []; for (let k = 0; k <= n; k++) { const j = (e > 0) !== !!along ? k : n - k; Q.push([at(e, j), at(e, j, .01)]); } m.grid(Q, () => [0xc79a62, 4]); } };
+  // the building is hollow behind the open door, so you can see the car drive in; u, v count from in front of that door
+  function pavilion(L, T) {
+    const m = L.c, f = L.s, g = L.g, { wall, edge, accent } = T, dark = 0x2a2c31, W = T.strip === 'rocks';
+    m.box(-4.9, 0, -9.75, 2.4, 4.1, 10.5, wall, 4); m.box(4.35, 0, -9.75, 1.3, 4.1, 10.5, wall, 4); m.box(-5, 0, -14.8, 20, 4.1, .4, wall, 4); m.box(-10.2, 0, -10, 9.6, 4.1, 9.6, wall, 4); m.box(-5, 3, -4.75, 20, 1.1, .5, wall, 4); m.box(-10, 0, -4.85, 10, 3, .4, wall, 4);
+    f.flat(-4, 3.7, -14.6, -4.5, .13, 0x8f8b86, 0); for (const u of [-2.6, 2.4]) m.box(u, 2.9, -9.5, .3, .08, 6, 0xfff0d0, 2); g.glow(0, .2, -7.5, 6, 8, [1, .84, .6], .65); m.box(-1.2, .8, -14.25, 4.6, .12, .8, 0x7a5238); m.box(-1.2, 0, -14.3, 4.4, .8, .6, dark); m.box(2.5, 0, -14.1, 1.3, 1.25, .8, 0xb3261e, 4); m.box(-1.2, 1.3, -14.55, 4.4, 1.2, .08, 0x35506a); for (let i = 0; i < 8; i++) m.box(-3 + i * .52, 1.5, -14.46, .09, .5 + (i % 3) * .2, .05, 0xd0d4d8);
+    // the roof, with light along its edge
+    m.box(-3, 4.35, -8.6, 27.6, .55, 15.2, edge, 4); m.box(-3, 4.22, -8.6, 27.2, .13, 14.8, accent, 2); m.box(-3, 4.9, -8.6, 26.4, .06, 14, T.roof, W ? 11 : 4); if (W) for (let i = 0; i < 26; i++) m.ell(rr(-15.5, 9.5), 4.92, R() < .5 ? rr(-15, -13) : rr(-5, -2.2), rr(.5, 1), .16, rr(.4, .8), pick(LEAF), 11, 6, 3); else for (const u of [-13.4, 7.4]) for (const v of [-13.2, -4]) { m.box(u, 4.96, v, 3, .22, 2, 0x6a6e76, 4); m.box(u, 5.18, v, 2.6, .04, 1.6, 0x9fc4d6, 4); }
+    for (const u of [-16, 10]) for (const v of [-1.6, -15]) W ? m.box(u, 0, v, .55, 4.35, .55, T.post, 4) : m.box(u, 0, v, .2, 4.35, .2, T.post, 4);
+    // glass front with lit rooms, and a frame of light around the open door
+    m.box(-10, .1, -4.56, 9.6, 3, .12, 0x1a2a34); for (let i = 0; i < 6; i++) m.box(-14 + i * 1.62, .15, -4.5, 1.5, 2.9, .06, i % 3 === 1 ? 0xffd79a : 0x4a6a7c, i % 3 === 1 ? 2 : 4); m.box(7.4, .1, -9, 4.6, 4.1, 8.6, 0x2a3f4c, 4); for (let i = 0; i < 3; i++) m.box(6 + i * 1.5, .15, -4.64, 1.35, 3.7, .06, i === 1 ? 0xffd79a : 0x4a6a7c, i === 1 ? 2 : 4);
+    for (const u of [-3.86, 3.82]) m.box(u, 0, -4.42, .16, 3.06, .14, accent, 2); m.box(-.02, 3.03, -4.42, 7.84, .16, .14, accent, 2);
+    // the sign on the edge of the roof, and the sign with a car at the road
+    sign(m, T.sign, -10, 5, -1.1, 9, 1.5, 0, 1); m.box(-10, 4.95, -1.25, 9.2, 1.6, .14, 0x15171c, 4); m.box(-10, 4.86, -1.1, 9.2, .1, .16, accent, 2);
+    { const u = -8.6, v = 14.6, z = v + .2; m.box(u, 0, v, 2.6, 5.4, .36, 0x15171c, 4); m.box(u, 5.4, v, 2.6, .16, .4, accent, 2); m.box(u, .5, z, 2.6, .12, .06, accent, 2); m.box(u, 3.2, z, 1.9, .42, .06, 0xf4f3ef, 2); m.box(u - .1, 3.62, z, 1.05, .36, .06, 0xf4f3ef, 2); for (const k of [-.55, .55]) { m.box(u + k, 2.98, z + .02, .44, .44, .06, 0x15171c, 4); m.box(u + k, 3.05, z + .04, .28, .28, .06, 0xf4f3ef, 2); } g.glow(u, .2, v + 1.6, 4, 3.4, T.glow, .45); }
+    // beside the way in
+    for (const k of [-1, 1]) { const u = k * 6.2; if (T.strip === 'pool') f.flat(u - 1.3, u + 1.3, 1, 14, .24, 0x2f8fb0, 4); else m.box(u, 0, 7.5, 2.6, .24, 13, W ? 0x6b5a3e : 0x22242a, 4); for (const e of [-1.45, 1.45]) m.box(u + e, 0, 7.5, .3, .32, 13.3, edge, 4); for (const v of [.9, 14.1]) m.box(u, 0, v, 3.2, .32, .3, edge, 4);
+      if (T.strip === 'light') for (const e of [-.7, 0, .7]) m.box(u + e, .24, 7.5, .14, .08, 12.2 - Math.abs(e) * 5, accent, 2); if (W) { for (let i = 0; i < 4; i++) m.ell(u + rr(-.5, .5), .2, 2.6 + i * 3.3, rr(.6, .95), rr(.5, .9), rr(.6, .9), 0x8a847b, 0, 7, 5); for (let i = 0; i < 3; i++) { const v = 4.2 + i * 3.3, h = rr(1.5, 2.1); for (let j = 0; j < 2; j++) { const P = []; for (let q = 0; q <= 7; q++) { const t = -q / 7 * 6.2832, d = .85 - j * .28; P.push([[u + Math.cos(t) * d, .25 + j * h * .45, v + Math.sin(t) * d], [u, .25 + j * h * .45 + h * .8, v]]); } m.grid(P, () => [0x2f5a34, 11]); } } }
+      m.box(u - k * 1.62, .06, 7.5, .06, .1, 13.2, accent, 2); g.glow(u, .3, 7.5, 3.6, 9, T.glow, T.strip === 'light' ? .55 : .3);
+      // hedges along the road
+      m.box(k * 16, 0, 14.6, 13, .45, 1.4, edge, 4); m.box(k * 16, .45, 14.6, 12.6, .5, 1.1, 0x3f6a38, 11); }
+    // the cars for sale: on round platforms with a ring of light (part of the ground, so that they do not put the cars in the shade), in painted parking spots, or in spots with logs between them
+    if (T.spots === 'round') for (const [u, v] of ROUND) { cyl(f, u, .02, .3, v, 3.2, T.ring, 32, false); ringF(f, u, v, .02, 3.02, .3, T.plate); ringF(m, u, v, 3.02, 3.2, .31, accent, 2); g.glow(u, .32, v, 4.6, 4.6, T.glow, .4); }
+    else for (const k of [-1, 1]) { for (let i = 0; i < 4; i++) { const u = k * (9.2 + i * 4.4); if (T.spots === 'lines') f.flat(u - .08, u + .08, 2.7, 9.3, .135, 0xf2f0ea, 0); else log(m, u, 6, 6.2, .24, 0); } const c = k * 15.8;
+      if (T.spots === 'lines') { f.flat(c - 6.68, c + 6.68, 2.6, 2.76, .135, 0xf2f0ea, 0); for (const d of [-4.4, 0, 4.4]) { m.box(c + d, .12, 3.05, 2.2, .16, .28, 0xf2c230, 4); m.box(c + d, .12, 3.05, .7, .165, .285, 0x1d1f25, 4); } } else for (const d of [-4.4, 0, 4.4]) log(m, c + d, 2.7, 3.6, .24, 1); g.glow(c, .2, 6, 8.5, 5, T.glow, .32); }
+    for (const u of [-22, -18.6, 13.6, 17.4, 21.2]) { m.box(u, 0, -5, 1, .6, 1, edge, 4); m.ell(u, 1.5, -5, .62, 1.05, .62, pick(LEAF), 11, 8, 6); } g.glow(-3, .2, -1.4, 14, 5, T.glow, .5);
   }
   // Special places --------------------------------------------------------------------------------------
   function places() {
@@ -252,17 +273,15 @@ const W = (() => {
         g.glow(-16, .2, 5, 14, 12, [1, .7, .38], .4);
         m.box(-22, 0, 9.5, .35, 2.6, .35, 0x4f4032); for (let i = 0; i < 5; i++) m.ell(-22 + Math.cos(i * 1.3) * 1.1, 3.1 + (i % 3) * .6, 9.5 + Math.sin(i * 1.3) * 1.1, 1.5, 1.15, 1.5, pick(LEAF), 11, 8, 5);
       }); seed = keep; }
-    { // garage, one city block
-      const [x, z] = M.cg(-157, 45), a = M.CA; claim(x, z, 40, 32, a, 0, true); const P = (u, v) => ({ x: x + Math.cos(a) * u - Math.sin(a) * v, z: z + Math.sin(a) * u + Math.cos(a) * v }), box = (u, v, hx, hz, H) => { const p = P(u, v); solid(p.x, p.z, hx, hz, a, H); };
-      // the workshop beside the showroom has the same measures as the garage at home, so the same scenes fit: u, v count from in front of its door
-      const Q = (u, v) => P(1 + u, 10.6 + v); loc.shop = dealer(Q, a, 'City Motors', 'Tuner', 'tuners and workshop', 26); loc.garage = loc.shop; box(-27, -8, 13, 24, 8); box(34, -29, .5, .5); for (let i = 0; i < 4; i++) { const p = P(-4 + i * 9, -22); display.push({ x: p.x, z: p.z, h: a + Math.PI / 2, car: ['kite', 'sora', 'hayate', 'oni'][i], paint: [0, 1, 2, 3][i] }); box(-4 + i * 9, -22, 1.3, 2.7, 1.4); }
-      put(x, z, a, L => { const m = L.c, s = L.s; s.flat(-40, 40, -32, 33.5, .02, 0x625e5b, 0); const B = { c: new GFX.Mesh(), g: new GFX.Mesh() }; building(B.c, B.g, 26, 48, 8, { faces: [[1, 0], [0, 1]], sign: 0, col: 0xd9a441 }); for (const k of ['c', 'g']) { const v = B[k].v; for (let i = 0; i < v.length; i += 14) { v[i] -= 27; v[i + 2] -= 8; } for (let i = 0; i < v.length; i++) L[k].v.push(v[i]); }
-        m.box(34, 0, -29, .8, 9, .8, 0x2a2a30); m.box(28, 8, -29, 14, 3, 1, 0x2a2a30); sign(m, 0, 28, 8.3, -28.4, 13.4, 2.4, 0, 1); for (let u = -8.5; u < 36; u += 9) s.flat(u, u + .3, -28, -16, .04, WHITE); for (let u = -10; u < 40; u += 5) { R(); if (u === 0) continue; m.box(u, 0, 32, .25, 3.4, .25, 0x2a2a30); m.box(u, 3.4, 32, .5, .4, .5, 0xffdf9e, 2); } L.g.glow(8, .06, 0, 26, 22, [1, .7, .35], .5); }); }
-    { const keep = seed, Y = loc.shop, o = Y.at(0, 0); put(o.x, o.z, Y.a, L => workshop(L, { sign: 0, wall: 0xb9b2a6, trim: 0xd9a441 })); seed = keep; }
+    { // City Motors: the same plot as the other dealers, in front of a row of houses in one city block
+      const keep = seed, [x, z] = M.cg(-157, 45), a = M.CA, P = (u, v) => ({ x: x + Math.cos(a) * u - Math.sin(a) * v, z: z + Math.sin(a) * u + Math.cos(a) * v }), box = (u, v, hx, hz, H) => { const p = P(u, v); solid(p.x, p.z, hx, hz, a, H); }; claim(x, z, 40, 32, a, 0, true);
+      loc.shop = loc.garage = lot(P(0, 14.4), a, 'City Motors', 'Tuner', 'tuners and workshop');
+      put(x, z, a, L => { for (const [p, q] of [[-40, -24], [24, 40]]) L.s.flat(p, q, -32, 33.5, .12, 0x8d8883, 4); L.s.flat(-24, 24, -32, -2.6, .12, 0x8d8883, 4); L.s.flat(-24, 24, 31.4, 33.5, .12, 0x8d8883, 4); }); [[-26.5, 26, 11], [0, 26, 17], [26.5, 26, 13]].forEach(([u, w, h], i) => { box(u, -20.5, w / 2, 9, h); const p = P(u, -20.5); put(p.x, p.z, a, L => building(L.c, L.g, w, 18, h, {})); });
+      for (const u of [-36, -28.5, 28.5, 36]) for (const v of [0, 11, 22]) { const p = P(u, v); (u + v) % 2 ? leafy(p.x, p.z, 1.1) : palm(p.x, p.z, 1); } for (const u of [-32, 32]) for (const v of [5.5, 16.5]) { box(u, v, 1.5, .4, .5); const p = P(u, v); put(p.x, p.z, a, L => { L.c.box(0, 0, 0, 3, .5, .8, 0x6a4a34); L.g.glow(0, .2, 0, 6, 6, [1, .74, .42], .35); }); } seed = keep; }
     // upstate: off-roaders. Beside Market St, where the houses begin: luxury cars
     { const on = (name, x, z) => { const n = M.nearest(x, z); return [M.edges.find(e => e === n.e) || n.e, n.s]; };
-      roadside(on('Upstate Rd', 1398, 420), 1, 'Hilltop 4x4', 'SUV', 'SUVs and workshop', [['block', 7], ['tarn', 0], ['highland', 2], ['orso', 1]], { sign: 2, wall: 0x7d6b54, trim: 0x4f6b3f, lot: 0x6b6256 });
-      roadside(on('Market St', 1222, 1190), 1, 'Belmont Cars', 'Luxury', 'luxury cars and workshop', [['monarch', 5], ['kurve', 0], ['tourer', 2], ['saetta', 6]], { sign: 7, wall: 0x33363d, trim: 0xb8934a, lot: 0x5a5a60, hedge: 1 }); }
+      roadside(on('Upstate Rd', 1398, 420), 1, 'Hilltop Cars', 'SUV', 'SUVs and workshop');
+      roadside(on('Market St', 1222, 1190), 1, 'Belmont Cars', 'Luxury', 'luxury cars and workshop'); }
     { // park
       const [x, z] = M.cg(210, -90), a = M.CA; claim(x, z, 94, 79, a, 0, true); const T = (u, v) => [x + Math.cos(a) * u - Math.sin(a) * v, z + Math.sin(a) * u + Math.cos(a) * v]; solid(x, z, 7, 7, a, 1);
       put(x, z, a, L => { const s = L.s, m = L.c; s.flat(-94, 94, -79, 79, .02, 0x4a6b2c); s.flat(-94, 94, -3, 3, .03, 0xb09a7c); s.flat(-3, 3, -79, 79, .03, 0xb09a7c); m.box(0, .02, 0, 14, .6, 14, 0xb3aea8); s.flat(-6.4, 6.4, -6.4, 6.4, .64, 0x2f8fb0, 7); m.box(0, .6, 0, 2, 3, 2, 0xb8a890); m.box(0, 3.6, 0, 1, 2, 1, 0xffc531, 2); L.g.glow(0, .7, 0, 12, 12, [1, .7, .4], .5); for (const u of [-60, -30, 30, 60]) { m.box(u, 0, 5, 3, .5, .8, 0x6a4a34); } });

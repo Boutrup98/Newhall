@@ -8,7 +8,7 @@ android {
         minSdk 26
         targetSdk 35
         versionCode((findProperty('buildNumber') ?: '1').toInteger())
-        versionName '0.20'
+        versionName '0.21'
     }
     // Test builds share one public key, so each installs over the last. It protects nothing:
     // a store release needs its own private key that never enters this repository.
