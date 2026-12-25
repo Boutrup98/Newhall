@@ -1,65 +1,46 @@
 // Car catalogue, low-poly bodies and small prop meshes.
 'use strict';
 const CARS = (() => {
-  // price 0 = not for sale. top m/s, acc m/s2
-  const list = {
-    pomelo: { name: 'Pomelo 1.3', body: 'hatch', top: 33, acc: 9, grip: 6.4, turn: 2.35, price: 400, note: 'Rusty, loyal, slightly on fire.' },
-    kestrel: { name: 'Kestrel 90', body: 'coupe', top: 38, acc: 12, grip: 7, turn: 2.4, price: 3200, note: 'Light and willing. A proper first car.' },
-    dorado: { name: 'Dorado V8', body: 'muscle', top: 42, acc: 14, grip: 5.2, turn: 2.15, price: 5200, note: 'Loves straights. Tolerates corners.' },
-    sable: { name: 'Sable GT', body: 'coupe', top: 44, acc: 15, grip: 7.6, turn: 2.45, price: 8500, note: 'Fast, balanced and easy to trust.' },
-    vanta: { name: 'Vanta R', body: 'super', top: 50, acc: 19, grip: 8.4, turn: 2.5, price: 18000, note: 'The quickest car in the city.' },
-    mulebox: { name: 'Mulebox', body: 'van', top: 31, acc: 8, grip: 6, turn: 2.1, price: 0 },
-    corvid: { name: 'Corvid', body: 'sedan', top: 36, acc: 10, grip: 6.6, turn: 2.25, price: 0 },
-    hauler: { name: 'Hauler', body: 'pickup', top: 34, acc: 10, grip: 5.8, turn: 2.2, price: 0 },
-  };
+  // Everything about how a car drives and what it costs. top m/s (shown times 4), acc m/s2, grip and turn for the corners
+  const N = { // price, top, acc, grip, turn
+    pico: [1800, 34, 9.5, 6.6, 2.4], kite: [3200, 36, 10.5, 6.4, 2.5], sora: [4800, 38, 11.5, 7.2, 2.5], dt: [6500, 39, 12, 7.2, 2.35], strom: [8500, 41, 13, 7.4, 2.4], hayate: [9800, 41.5, 13.5, 7.3, 2.45], oni: [13500, 44, 15.5, 8, 2.45], ronin: [15500, 45, 15.5, 7.6, 2.4],
+    berg: [11000, 38, 12, 6.4, 2.2], tarn: [14000, 40, 13, 6.8, 2.25], block: [19000, 35, 10.5, 5.9, 2.1], highland: [24000, 40, 12.5, 6.4, 2.15], orso: [32000, 44, 15.5, 7.2, 2.25],
+    grand: [18000, 44, 14.5, 7.4, 2.35], regent: [22000, 42, 13, 6.9, 2.2], salon: [26000, 45, 15, 7.6, 2.3], monarch: [34000, 43, 13.5, 6.8, 2.15], tourer: [38000, 46, 15.5, 7.5, 2.3], kurve: [45000, 48, 18, 8.6, 2.5], lince: [62000, 49.5, 18.5, 8.6, 2.5], saetta: [85000, 52, 20, 8.9, 2.5],
+  }, list = {}, BEST = { top: 52, acc: 20, grip: 8.9 };
+  for (const m of MODELS.list) { const [price, top, acc, grip, turn] = N[m.k]; list[m.k] = { name: m.make + ' ' + m.name, body: m.k, kind: m.kind, paint: m.paint, price, top, acc, grip, turn }; }
+  const forSale = kind => Object.keys(list).filter(k => list[k].kind === kind).sort((a, b) => list[a].price - list[b].price);
   const paints = [0xc4121f, 0xe0a010, 0x0f7d78, 0x1f48b8, 0xdcdcd8, 0x5a2a9c, 0xd8561a, 0x24252b];
   const G = 0x101418, K = 0x0d0d0f;
-  const cr = (pts, x) => { let i = 0; while (i < pts.length - 2 && x > pts[i + 1][0]) i++; const p1 = pts[i], p2 = pts[i + 1], p0 = pts[i - 1] || p1, p3 = pts[i + 2] || p2, t = Math.max(0, Math.min(1, (x - p1[0]) / (p2[0] - p1[0]))), h = p2[0] - p1[0], m1 = (p2[1] - p0[1]) / (p2[0] - p0[0]) * h, m2 = (p3[1] - p1[1]) / (p3[0] - p1[0]) * h, t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * p1[1] + (t3 - 2 * t2 + t) * m1 + (-2 * t3 + 3 * t2) * p2[1] + (t3 - t2) * m2; };
-  const DEF = { // length, width, belt curve, cabin [rear, roofRear, roofFront, front], roof height, wheel r
-    hatch: [4.1, 1.86, [[-1, .8], [-.9, .98], [0, .96], [.45, .92], [.85, .8], [1, .58]], [-1.95, -1.45, .1, 1.05], 1.5, .34], coupe: [4.6, 1.94, [[-1, .74], [-.9, .92], [-.3, .9], [.4, .84], [.85, .7], [1, .5]], [-1.85, -.75, .05, 1.15], 1.32, .36],
-    muscle: [4.9, 2, [[-1, .8], [-.92, .98], [-.3, .95], [.4, .93], [.9, .82], [1, .6]], [-1.75, -.85, -.1, .8], 1.38, .37], super: [4.7, 2.06, [[-1, .74], [-.9, .9], [-.35, .84], [.35, .68], [.85, .55], [1, .38]], [-1.75, -.4, .2, 1.5], 1.16, .36],
-    van: [5.2, 2.04, [[-1, 1.0], [-.95, 1.12], [0, 1.12], [.6, 1.1], [.88, .95], [1, .62]], [-2.58, -2.45, 1.1, 1.95], 2.2, .36], sedan: [4.85, 1.9, [[-1, .76], [-.93, .95], [-.3, .94], [.4, .9], [.88, .76], [1, .55]], [-1.8, -1, .25, 1.2], 1.44, .35], pickup: [5.4, 2.02, [[-1, .98], [-.95, 1.06], [0, 1.06], [.5, 1.06], [.9, .96], [1, .68]], [-.75, -.5, .7, 1.45], 1.84, .42] };
-  function shape(m, b, C, M, lo2) {
-    const [L, W2, belt, cab, rh, wr] = DEF[b], l = L / 2, w = W2 / 2, n = lo2 ? 8 : 26, P = [], yb = x => cr(belt, x / l), wd = x => { const t = Math.abs(x / l); return w * (1 - .16 * Math.pow(t, 7) - .03 * t * t); }, lo = x => .2 + .16 * Math.pow(Math.abs(x / l), 9), X = i => l * Math.sin((i / n - .5) * Math.PI) * .55 + (i / n - .5) * L * .45;
-    const sec = (x, q = 1) => { const W3 = wd(x) * q, B2 = yb(x), y0 = lo(x), h = [[.82, y0], [.97, y0 + .1], [1, y0 + (B2 - y0) * .45], [.985, y0 + (B2 - y0) * .72], [.93, B2 - .05], [.82, B2], [.45, B2 + .035], [0, B2 + .045]]; return [...h.map(p => [x, p[1], p[0] * W3]), ...h.slice(0, -1).reverse().map(p => [x, p[1], -p[0] * W3])]; };
-    P.push(sec(X(0), .9).map(p => [p[0] - .06, .5 + (p[1] - .5) * .7, p[2]])); for (let i = 0; i <= n; i++) P.push(sec(X(i))); P.push(sec(X(n), .9).map(p => [p[0] + .06, .42 + (p[1] - .42) * .7, p[2]]));
-    m.grid(P, (i, j) => [j < 1 || j > 12 ? K : C, j < 1 || j > 12 ? 0 : M]);
-    for (const e of [0, P.length - 1]) { const r = P[e]; for (let j = 0; j < 7; j++) { const a = r[j], q = r[j + 1], c2 = r[13 - j], d = r[14 - j], nn = [e ? 1 : -1, 0, 0]; for (const p of e ? [a, d, q, q, d, c2] : [a, q, d, q, c2, d]) m.vx(p, nn, j < 3 ? K : C, j < 3 ? 0 : M); } }
-    m.quad([-l + .3, .2, -w * .8], [l - .3, .2, -w * .8], [l - .3, .2, w * .8], [-l + .3, .2, w * .8], K, 0);
-    // cabin
-    const [r0, r1, f1, f0] = cab, cn = lo2 ? 7 : 18, H = [], hy = x => { const a = (x - r0) / (r1 - r0), c2 = (f0 - x) / (f0 - f1), t = Math.max(0, Math.min(1, Math.min(a, c2))); return t * (2 - t) * .35 + t * .65; };
-    for (let i = 0; i <= cn; i++) { const x = r0 + (f0 - r0) * i / cn, t = hy(x), B2 = yb(x) - .02, y = B2 + .03 + (rh - B2 - .03 + .025 * Math.sin((x - r1) / (f1 - r1) * 3.14)) * t, W3 = wd(x) * .87, k = W3 * (1 - .2 * t), h = [[W3, B2], [W3 - (W3 - k) * .55, B2 + (y - B2) * .5], [k, B2 + (y - B2) * .86], [k * .86, B2 + (y - B2) * .97], [k * .45, y], [0, y + .01]]; H.push([...h.map(p => [x, p[1], p[0]]), ...h.slice(0, -1).reverse().map(p => [x, p[1], -p[0]])]); }
-    const mid = (r1 + f1) / 2 - .1; m.grid(H, (i, j) => { const x = r0 + (f0 - r0) * (i + .5) / cn, side = j < 2 || j > 7, roof = x > r1 - .05 && x < f1 + .05; if (b === 'van' && x < .5) return [C, M]; if (side) return Math.abs(x - mid) < .06 || (i < 2) ? [K, 0] : [G, 12]; if (j === 2 || j === 7) return [C, M]; return roof ? [C, M] : [G, 12]; });
-    // wheels
-    if (!lo2) hub[b] = []; const wx = l - (b === 'super' ? .92 : .88); for (const x of [-wx, wx]) for (const s of [1, -1]) { const z = s * (wd(x) - .02); if (!lo2) hub[b].push([x, wr, z, s]); const cyl = (R, z0, z1, c2, mt) => { const q = lo2 ? 6 : 14; for (let i = 0; i < q; i++) { const a = i / q * 6.2832, d = (i + 1) / q * 6.2832, A = [x + Math.cos(a) * R, wr + Math.sin(a) * R], D = [x + Math.cos(d) * R, wr + Math.sin(d) * R], nn = [0, 0, s]; const t = [[x, wr, z1], [A[0], A[1], z1], [D[0], D[1], z1]]; if (s < 0) t.reverse(); t.forEach(p => m.vx(p, nn, typeof c2 === 'function' ? c2(i) : c2, mt)); const side = [[A[0], A[1], z0], [D[0], D[1], z0], [D[0], D[1], z1], [A[0], A[1], z0], [D[0], D[1], z1], [A[0], A[1], z1]]; if (s > 0) side.reverse(); side.forEach(p => m.vx(p, norm3([p[0] - x, p[1] - wr, 0]), K, 0)); } }; if (!lo2) cyl(wr + .075, z - s * .3, z + s * .012, 0x08080a, 0); cyl(wr, z - s * .2, z + s * .035, 0x141416, 0); cyl(wr * .68, z, z + s * .045, i => i % 3 ? 0x9a9ca2 : 0x2a2a2e, 0); if (!lo2) cyl(wr * .16, z, z + s * .055, 0x55565a, 0); }
-    // lamps, trim
-    const B = (cx, y, cz, sx, sy, sz, c2, mt = 0) => m.box(cx, y, cz, sx, sy, sz, c2, mt), fy = yb(l * .97), ry = yb(-l * .97); for (const s of [1, -1]) { B(l - .06, fy - .13, s * w * .62, .2, .09, .36, 0xfff1d0, 2); B(-l + .0, ry - .17, s * w * .6, .14, .08, .46, 0xff1a20, 2); B(f0 - .55, yb(f0 - .5) + .02, s * (wd(f0) + .06), .16, .12, .2, C, M); }
-    B(l + .03, .3, 0, .08, .16, w * 1.1, K); B(-l - .05, .5, 0, .03, .11, .46, 0xd8d8d0); B(-l - .02, .24, 0, .12, .12, w * 1.2, K); if (b === 'super' || b === 'muscle') { B(-l + .3, yb(-l * .9) + (b === 'super' ? .2 : .03), 0, .32, .035, W2 * .82, b === 'super' ? K : C, b === 'super' ? 0 : M); if (b === 'super') for (const s of [1, -1]) B(-l + .3, yb(-l * .9) - .02, s * .55, .14, .22, .05, K); } if (b === 'pickup') B(-1.75, 1.06, 0, 1.75, .02, 1.6, 0x101012);
-    for (const s of [1, -1]) for (const x of [mid, f1 + .35]) if (b !== 'van') B(x, .42, s * (wd(x) + .001), .012, .42, .01, K);
-  }
   const norm3 = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
   // Rims for your own cars. Drawn once facing you with radius 1, then set into the four wheels of a body.
   const hub = {}, rimCache = {}, RIMS = [{ name: 'Star', price: 300, col: 0x868b92 }, { name: 'Mesh', price: 600, col: 0x868b92 }, { name: 'Turbine', price: 900, col: 0x7a4f22 }, { name: 'Dish', price: 900, col: 0x868b92 }, { name: 'Twin', price: 1200, col: 0x2b2d31 }];
   const PAINT = [['Red', '#e2152a'], ['Yellow', '#f0c414'], ['Turquoise', '#17b3a6'], ['Blue', '#2f66e6'], ['White', '#ecece8'], ['Purple', '#7c33d6'], ['Orange', '#f0722a'], ['Black', '#3a3d45']]; // names, and how the paints look in the light
   function rim(m, t, X, Y, Z, R, s) {
-    const TAU = 6.2832, c = RIMS[t].col, D = 0x141518, tri = (...v) => { if (s < 0) v.reverse(); for (const p of v) m.vx([X + p[0] * R, Y + p[1] * R, Z + p[2] * R * s], [0, 0, s], tri.c, 0); }, at = (a, r, z) => [Math.cos(a) * r, Math.sin(a) * r, z];
-    const ring = (r0, r1, z0, z1, col, n = 28) => { tri.c = col; for (let i = 0; i < n; i++) { const a = i / n * TAU, b = (i + 1) / n * TAU; if (r0) tri(at(a, r0, z0), at(b, r1, z1), at(b, r0, z0)); tri(at(a, r0, z0), at(a, r1, z1), at(b, r1, z1)); } };
-    const spoke = (a, w0, w1, r0, r1, z0 = .1, z1 = .1, tw = 0) => { const p = (r, w, z, k) => { const x = a + tw * (r - r0), u = Math.cos(x), v = Math.sin(x); return [u * r - v * w * k, v * r + u * w * k, z]; }, A = p(r0, w0, z0, -1), B = p(r1, w1, z1, -1), C2 = p(r1, w1, z1, 1), E = p(r0, w0, z0, 1); tri.c = c; tri(A, B, C2); tri(A, C2, E); };
-    ring(0, 1, -.02, -.02, D); ring(.9, 1, .1, .08, c);
-    if (t === 0) for (let i = 0; i < 5; i++) spoke(i / 5 * TAU + .3, .13, .17, .05, .92);
-    if (t === 1) for (let i = 0; i < 10; i++) for (const w of [.5, -.5]) spoke(i / 10 * TAU, .035, .035, .1, .92, .08, .09, w);
-    if (t === 2) for (let i = 0; i < 14; i++) spoke(i / 14 * TAU, .05, .1, .16, .92, .1, .04, .55);
-    if (t === 3) { ring(.62, .92, .02, .08, c); for (let i = 0; i < 6; i++) spoke(i / 6 * TAU, .09, .13, .05, .64, .04, .03); }
-    if (t === 4) for (let i = 0; i < 5; i++) for (const w of [-.11, .11]) spoke(i / 5 * TAU + .3 + w, .05, .06, .1, .92);
-    ring(0, .17, .13, .12, c, 16); ring(0, .07, .14, .14, D, 10);
+    const TAU = 6.2832, c = RIMS[t].col, D = 0x141518, vx = (p, n, col, mt) => m.vx([X + p[0] * R, Y + p[1] * R, Z + p[2] * R * s], norm3([n[0], n[1], n[2] * s]), col, mt), tri = (a, b, d, na, nb, nd, col = c, mt = 20) => { const q = [[a, na], [b, nb || na], [d, nd || na]], u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], f = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; if ((f[0] * na[0] + f[1] * na[1] + f[2] * na[2] < 0) !== (s < 0)) q.reverse(); for (const [p, n] of q) vx(p, n, col, mt); };
+    const at = (a, r, z) => [Math.cos(a) * r, Math.sin(a) * r, z];
+    // a turned ring from radius r0 to r1; tilt leans its surface outwards
+    const ring = (r0, r1, z0, z1, col = c, n = 40, mt = 20) => { const k = (z0 - z1) / Math.max(.02, r1 - r0), N = a => [Math.cos(a) * k, Math.sin(a) * k, 1]; for (let i = 0; i < n; i++) { const a = i / n * TAU, b = (i + 1) / n * TAU; tri(at(a, r0, z0), at(a, r1, z1), at(b, r1, z1), N(a), N(a), N(b), col, mt); if (r0) tri(at(a, r0, z0), at(b, r1, z1), at(b, r0, z0), N(a), N(b), N(b), col, mt); } };
+    // a spoke: a ridge down the middle, two sloping faces and two walls into the wheel
+    const spoke = (a, w0, w1, r0, r1, z0 = .1, z1 = .1, tw = 0) => { const p = (r, w, z) => { const x = a + tw * (r - r0), u = Math.cos(x), v = Math.sin(x); return [u * r - v * w, v * r + u * w, z]; }, sd = k => [-Math.sin(a) * k, Math.cos(a) * k], n = tw ? 4 : 1; for (let i = 0; i < n; i++) { const e = i / n, f = (i + 1) / n, r2 = r0 + (r1 - r0) * e, r3 = r0 + (r1 - r0) * f, wa = w0 + (w1 - w0) * e, wb = w0 + (w1 - w0) * f, za = z0 + (z1 - z0) * e, zb = z0 + (z1 - z0) * f; for (const k of [1, -1]) { const A = p(r2, 0, za + .035), B = p(r3, 0, zb + .035), E = p(r2, wa * k, za), F = p(r3, wb * k, zb), S = sd(k), N = [S[0] * .4, S[1] * .4, 1], W = [S[0], S[1], .1]; tri(A, B, F, N); tri(A, F, E, N); const G2 = p(r2, wa * k, za - .16), H = p(r3, wb * k, zb - .16); tri(E, F, H, W); tri(E, H, G2, W); } } };
+    ring(.955, 1.0, .125, .10); ring(.9, .955, .06, .125);
+    if (t === 0) for (let i = 0; i < 5; i++) spoke(i / 5 * TAU + .3, .13, .17, .05, .93);
+    if (t === 1) for (let i = 0; i < 10; i++) for (const w of [.5, -.5]) spoke(i / 10 * TAU, .035, .035, .1, .93, .08, .09, w);
+    if (t === 2) for (let i = 0; i < 14; i++) spoke(i / 14 * TAU, .05, .085, .16, .93, .1, .05, .55);
+    if (t === 3) { ring(.62, .92, .02, .09); for (let i = 0; i < 6; i++) spoke(i / 6 * TAU, .09, .13, .05, .64, .04, .03); }
+    if (t === 4) for (let i = 0; i < 5; i++) for (const w of [-.11, .11]) spoke(i / 5 * TAU + .3 + w, .05, .06, .1, .93);
+    ring(0, .17, .15, .13, c, 24); ring(.17, .2, .13, .02, c, 24); ring(0, .075, .16, .155, D, 16, 21); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU, x = Math.cos(a) * .125, y = Math.sin(a) * .125; for (let j = 0; j < 6; j++) { const q = b => [x + Math.cos(b) * .02, y + Math.sin(b) * .02, .155]; tri([x, y, .16], q(j * 1.0472), q((j + 1) * 1.0472), [0, 0, 1], 0, 0, D, 21); } }
   }
+  // Three versions of each car: '-lo' for traffic, a finer one for the car you drive, and the best one with glass and an interior for the garage
+  const size = {}, best = {}, busy = {}, keep = 5, fine = (k, b) => Object.defineProperty(buf, k, { value: b, configurable: true });
+  const fetch = (k, hi) => { const id = k + (hi ? '+' : ''); if (busy[id] || (hi ? best[k] : ready(k))) return; busy[id] = 1; MODELS.later(k, hi, q => { delete busy[id]; if (!hi) { if (!ready(k)) fine(k, new GFX.Buf(q.mesh)); return; } Object.keys(best).slice(0, 1 - keep).forEach(o => { best[o].body.free(); best[o].glass.free(); delete best[o]; }); best[k] = { body: new GFX.Buf(q.mesh), glass: new GFX.Buf(q.glass) }; }); };
+  const ready = k => !!Object.getOwnPropertyDescriptor(buf, k).value, show = k => { if (!best[k]) fetch(k, true); return best[k]; };
   const cached = (k, f) => { if (!rimCache[k]) { const m = new GFX.Mesh(); f(m); rimCache[k] = m.build(); } return rimCache[k]; };
-  const rims = (b, t = 0) => cached(b + t, m => { for (const [x, y, z, s] of hub[b]) rim(m, t, x, y, z + s * .062, y * .75, s); });
+  const rims = (b, t = 0) => cached(b + t, m => { for (const [x, y, z, s] of hub[b]) rim(m, t, x, y, z, y * .74, s); });
 
-  const bodies = ['hatch', 'coupe', 'muscle', 'super', 'van', 'sedan', 'pickup'], buf = {}, SC = 1.08;
+  const buf = {}, SC = 1.08;
   const props = {};
   function init() {
-    for (const b of bodies) { const m = new GFX.Mesh(); shape(m, b, 0xffffff, 3); buf[b] = m.build(); const q = new GFX.Mesh(); shape(q, b, 0xffffff, 3, 1); buf[b + '-lo'] = q.build(); }
+    for (const { k } of MODELS.list) { const q = MODELS.build(k, 1); hub[k] = q.hubs; size[k] = q.half; buf[k + '-lo'] = q.mesh.build(); Object.defineProperty(buf, k, { configurable: true, get() { const b = MODELS.build(k).mesh.build(); fine(k, b); return b; } }); }
     const mk = f => { const m = new GFX.Mesh(); f(m); return m.build(); };
     props.lamp = mk(m => { m.box(0, 0, 0, .16, 6.2, .16, 0x26262a); m.box(1, 6.1, 0, 2.2, .1, .1, 0x26262a); m.box(1.9, 6.02, 0, .7, .09, .26, 0xffd9a0, 2); });
     props.bin = mk(m => { m.fr(-.45, .45, -.45, .45, 0, -.55, .55, -.55, .55, 1.2, 0x2c3a34); m.box(0, 1.2, 0, 1.2, .1, 1.2, 0x1d2622); });
@@ -81,7 +62,7 @@ const CARS = (() => {
       for (const x of [-.5, .5]) for (let i = 0; i < 9; i++) m.box(x * (1 - i / 8), .95 + i * .11, 0, .07, .1, .05, 0x3a3d42); for (let y = 1.95; y < 7; y += .16) m.box(0, y, 0, (y * 6.25 | 0) & 1 ? .09 : .04, .15, (y * 6.25 | 0) & 1 ? .04 : .09, 0x4a4e54); m.box(0, 1.8, 0, .16, .2, .1, 0xc08a1a);
     });
     props.tools = mk(m => { m.box(0, 0, 0, 1.15, .42, .55, 0x8a0f0a); m.box(0, .42, 0, 1.2, .06, .6, 0x5c0a07); m.box(0, .48, 0, .6, .12, .05, 0x2a2c30); m.box(0, .58, 0, .62, .05, .08, 0x2a2c30); for (const x of [-.35, .35]) m.box(x, .26, .29, .16, .12, .04, 0x8a9096); m.box(-.2, 0, .55, .9, .05, .1, 0x7d8389); m.box(.3, 0, .55, .2, .06, .22, 0x7d8389); m.box(-.68, 0, .55, .18, .06, .2, 0x7d8389); });
-    CARS.at = k => { const b = CARS.list[k].body, [L, W2, , cab] = DEF[b]; return { wx: (L / 2 - (b === 'super' ? .92 : .88)) * SC, wz: W2 / 2 * SC * .95, hood: (cab[3] + L / 2) / 2 * SC, half: L / 2 * SC }; }; // where wheels and bonnet are
+    CARS.at = k => { const z = size[k]; return { wx: z.wx * SC, wz: z.wz * SC, hood: z.hood * SC, half: z.L / 2 * SC }; }; // where wheels and bonnet are
     props.pillar = mk(m => m.box(0, 0, 0, .7, 7, .7, 0xffffff, 2));
     // what carries the accent colour: the marker arrow, the turntable and the race gates
     CARS.accent = (hex, HOT) => {
@@ -95,11 +76,12 @@ const CARS = (() => {
     const blob = new GFX.Mesh(); blob.quad([-2.75, .22, 1.35], [2.75, .22, 1.35], [2.75, .22, -1.35], [-2.75, .22, -1.35], 0, 14, [[-1, -1], [1, -1], [1, 1], [-1, 1]], [.85, 0]); props.blob = blob.build();
   }
   // transform a body into world space for static parked cars
+  const parked = {};
   function bake(mesh, p) {
-    const m = new GFX.Mesh(); shape(m, ['sedan', 'hatch', 'van', 'coupe', 'pickup'][p.k], paints[p.c], 3, 1); const c = Math.cos(p.h), s = Math.sin(p.h), v = m.v;
+    const k = ['strom', 'pico', 'berg', 'kite', 'regent'][p.k], P0 = parked[k] || (parked[k] = MODELS.build(k, 2).mesh.v), v = P0.slice(), C0 = GFX.hex(paints[p.c]); for (let i = 0; i < v.length; i += 14) if (v[i + 9] === 3) { v[i + 6] = C0[0]; v[i + 7] = C0[1]; v[i + 8] = C0[2]; } const c = Math.cos(p.h), s = Math.sin(p.h);
     for (let i = 0; i < v.length; i += 14) { const x = v[i] * SC, z = v[i + 2] * SC; v[i] = p.x + x * c - z * s; v[i + 1] *= SC; v[i + 2] = p.z + x * s + z * c; const a = v[i + 3], b = v[i + 5]; v[i + 3] = a * c - b * s; v[i + 5] = a * s + b * c; }
     for (let i = 0; i < v.length; i++) mesh.v.push(v[i]);
     return mesh;
   }
-  return { list, paints, PAINT, RIMS, rims, buf, props, init, bake, SC };
+  return { list, BEST, forSale, paints, PAINT, RIMS, rims, show, fetch, ready, rimMesh: rim, buf, props, init, bake, SC };
 })();

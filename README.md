@@ -12,10 +12,11 @@ Open-city driving game for Android: explore Newhall (city, port, suburbs and far
 
 - `app/src/main/assets/` is the game. Open `index.html` through a local web server to test in a browser.
 - `js/map.js` coast (with the quay and piers), river, areas and the road network; change roads here
-- `js/gl.js` renderer (night lighting, wet roads; `style` holds the mood settings), `js/world.js` streets, buildings and scenery, `js/cars.js` cars and props
-- `js/game.js` driving, traffic, races, jobs and the scenes at the garages at home and in the city. Henry sends the jobs as messages (`HENRY`, `OFFER`). Balance lives in `RACES`, `JOBS` and `CARS.list`.
+- `js/gl.js` renderer (night lighting, wet roads; `style` holds the mood settings), `js/world.js` streets, buildings and scenery, `js/cars.js` the car list (prices, performance, dealers) and props
+- `js/models.js` the 21 cars as 3D models in three levels of detail. The most detailed one is built in the background while you look at the car
+- `js/game.js` driving, traffic, races, jobs and the scenes at the garage at home and at the three dealers: City Motors (tuners, in the city), Hilltop 4x4 (SUVs, upstate) and Belmont Cars (luxury, in the residential area). Henry sends the jobs as messages (`HENRY`, `OFFER`). Balance lives in `RACES`, `JOBS` and `CARS.list`.
 - `js/daytime.js` clock and light for each hour, `js/weather.js` sun and rain (how often and how long)
 - `img/home-*.webp` the apartment in five kinds of light, drawn by `tools/apartment.js`
-- `js/ui.js` driving view, the car screen with its apps (GPS, messages and settings), maps, the garage at City Motors (workshop with performance and appearance, and cars), the apartment and the car select turntable; `style.css` holds the look (1rem is a tenth of a 96 x 44.4 grid, so it scales with the screen), `js/audio.js` sound
+- `js/ui.js` driving view, the car screen with its apps (GPS, messages and settings), maps, the dealers (workshop with performance and appearance, and cars), the apartment and the car select turntable; `style.css` holds the look (1rem is a tenth of a 96 x 44.4 grid, so it scales with the screen), `js/audio.js` sound
 
 The game has no external libraries and needs no internet connection. Fonts: Instrument Sans (menus and driving view), Sofia Sans Extra Condensed (speed) and Montserrat (shop signs), all under the SIL Open Font License; the licence texts are in `fonts/`.

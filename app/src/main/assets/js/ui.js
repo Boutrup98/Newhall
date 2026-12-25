@@ -78,10 +78,10 @@ const UI = (() => {
   const backBtn = '<button class="round" id="bk" aria-label="Back"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M15 9H3M8 4L3 9l5 5"/></svg></button>', arrows = what => [['prev', 'Previous '], ['next', 'Next ']].map(([id, l]) => `<button class="arr" id="${id}" aria-label="${l + what}"><svg viewBox="0 0 34 28" aria-hidden="true"><path d="M3 3l9 11-9 11"/><path d="M13 3l9 11-9 11" opacity=".6"/><path d="M23 3l9 11-9 11" opacity=".3"/></svg></button>`).join('');
   // white: the car as sold, accent colour: what its upgrades add, striped: what the next one would add. Full length: the quickest car with everything
   function bars(C, c, next = {}) {
-    const e = c && c.eng || 0, t = c && c.tyre || 0, V = CARS.list.vanta, kmh = n => Math.round(C.top * 4 * (1 + .05 * n)) + ' km/h', bar = (name, v, max, up, add, txt = '') => `<div><p><b>${name}</b><span>${txt}</span></p><i><u style="width:${v / max * 100}%"></u><s style="width:${v * up / max * 100}%"></s>${add ? `<em style="width:${v * add / max * 100}%"></em>` : ''}</i></div>`;
+    const e = c && c.eng || 0, t = c && c.tyre || 0, V = CARS.BEST, kmh = n => Math.round(C.top * 4 * (1 + .05 * n)) + ' km/h', bar = (name, v, max, up, add, txt = '') => `<div><p><b>${name}</b><span>${txt}</span></p><i><u style="width:${v / max * 100}%"></u><s style="width:${v * up / max * 100}%"></s>${add ? `<em style="width:${v * add / max * 100}%"></em>` : ''}</i></div>`;
     return bar('Top speed', C.top, V.top * 1.15, .05 * e, next.eng ? .05 : 0, next.eng ? `<mark>${kmh(e + 1)}</mark>` : kmh(e)) + bar('Acceleration', C.acc, V.acc * 1.36, .12 * e, next.eng ? .12 : 0) + bar('Handling', C.grip, V.grip * 1.3, .1 * t, next.tyre ? .1 : 0) + (c ? bar('Condition', c.cond, 100, 0, next.cond ? 100 / c.cond - 1 : 0, next.cond ? '<mark>100%</mark>' : Math.round(c.cond) + '%') : '');
   }
-  const SALE = [['kestrel', 2], ['dorado', 1], ['sable', 0], ['vanta', 5]]; // cars for sale and their paint
+  const KINDS = { Tuner: 'Tuners', SUV: 'SUVs', Luxury: 'Luxury cars' };
   function turnable() {
     // drag to turn the platform; it keeps rolling a little when let go, then goes back to turning by itself
     let id = null, x0 = 0, t0 = 0, v = 0; const p = $('panel'), T = G.show; p.onpointerdown = q => { if (G.show !== T || id !== null || q.target.closest('button')) return; id = q.pointerId; x0 = q.clientX; t0 = q.timeStamp; v = 0; T.hold = 1; T.push = T.idle = 0; try { p.setPointerCapture(id); } catch (_) {} };
@@ -120,20 +120,20 @@ const UI = (() => {
       desk = false; G.mode = 'title'; const s = G.load(); api.theme(s && s.theme); panel(`<div id="title"><h1>Newhall</h1><p>Open-city driving</p><div class="acts">${s ? '<button class="btn" id="cont">Continue</button>' : ''}<button class="btn ${s ? 'alt' : ''}" id="new">New game</button></div></div>`, 'title'); on('new', () => api.fade(newGame)); on('cont', () => api.fade(resume)); back = null;
     },
     result(t, rows, cb) { open(purse() + side('<small>Newhall</small>', t, '', `<div class="list">${rows.map(([a, b]) => `<div class="kv"><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join('')}</div>`, btn('ok', 'Keep driving')), '', () => { close(); cb && cb(); }); on('ok', () => back()); },
-    help() { setTimeout(() => api.toast('Steer left, pedals right', 'Let go of the wheel and the car lines up with the road'), 3600); setTimeout(() => G.mode === 'drive' && api.toast('The city is yours', 'Tap the small map to find races, the garage and your home'), 8600); },
-    // City Motors. hub: two big words, workshop or cars; perf and look: the two sides of the workshop; cars: cars for sale
+    help() { setTimeout(() => api.toast('Steer left, pedals right', 'Let go of the wheel and the car lines up with the road'), 3600); setTimeout(() => G.mode === 'drive' && api.toast('The city is yours', 'Tap the small map to find races, the car dealers and your home'), 8600); },
+    // The dealers. hub: two big words, workshop or cars; perf and look: the two sides of the workshop; cars: cars for sale
     garage(tab = 'hub', sel = 0, dir = 0) {
-      const S = G.S, c = S.cars[S.cur], C = CARS.list[c.k], was = G.show && G.show.table ? G.show : null; park(); if (tab !== 'hub') hubSel = tab === 'cars' ? 1 : 0; const leave = () => { G.p.cond = c.cond; api.fade(() => { close(); driveOut(W.loc.shop); }); }, hub = () => { SND.fx('tap'); api.garage('hub'); }, re = () => { const p = G.p; G.p = ownCar(p.x, p.z, p.h); G.save(); SND.fx('cash'); };
+      const Y = atShop() ? site : W.loc.shop, SALE = CARS.forSale(Y.kind).map(k => [k, CARS.list[k].paint]), S = G.S, c = S.cars[S.cur], C = CARS.list[c.k], was = G.show && G.show.table ? G.show : null; park(); if (tab !== 'hub') hubSel = tab === 'cars' ? 1 : 0; const leave = () => { G.p.cond = c.cond; api.fade(() => { close(); driveOut(Y); }); }, hub = () => { SND.fx('tap'); api.garage('hub'); }, re = () => { const p = G.p; G.p = ownCar(p.x, p.z, p.h); G.save(); SND.fx('cash'); };
       const own = k => S.cars.some(o => o.k === k), forSale = SALE.findIndex(([k]) => !own(k)), next1 = forSale < 0 ? SALE.length - 1 : forSale, sale = i => ({ k: SALE[i][0], paint: SALE[i][1], rim: 0 }), mine = { k: c.k, paint: c.paint, rim: c.rim || 0 };
       // the car keeps its place and angle from page to page, so that it glides
       const show = more => { G.show = { table: 1, ...(tab === 'cars' ? sale(sel) : mine), a: was ? was.a : .72, x: was ? was.x : tab === 'hub' ? .7 : 0, lo: was ? was.lo : tab === 'hub' ? 1 : 0, push: dir * 5, idle: 1, hold: 0, cam: was ? was.cam : null, ...more }; };
       if (tab === 'hub') { // two big words; the bar marks the one you used last
         const word = (id, t, d, i) => `<button id="${id}"${i === hubSel ? ' class="on"' : ''}><b>${t}</b><span>${d}</span></button>`;
-        open(`${backBtn}<h2 id="ttl">City Motors</h2>${purse()}<div id="words">${word('toShop', 'Workshop', 'Performance and appearance', 0)}${word('toCars', 'Cars', 'Buy your next car', 1)}</div>`, 'pickcar hub', () => { hubSel = 0; leave(); }); show({ part: 'hub', want: .72, push: 0 });
+        open(`${backBtn}<h2 id="ttl">${Y.name}</h2>${purse()}<div id="words">${word('toShop', 'Workshop', 'Performance and appearance', 0)}${word('toCars', 'Cars', KINDS[Y.kind] + ' for sale', 1)}</div>`, 'pickcar hub', () => { hubSel = 0; leave(); }); show({ part: 'hub', want: .72, push: 0 });
         on('bk', () => back()); on('toShop', () => api.garage('perf')); on('toCars', () => api.garage('cars', next1)); return;
       }
       const page = (name, info, foot, n, more) => {
-        open(`${backBtn}${tab === 'cars' ? '<h2 id="ttl">Cars</h2>' : `<div id="tabs" role="group" aria-label="Workshop">${[['perf', 'Performance'], ['look', 'Appearance']].map(([k, n]) => `<button data-t="${k}" aria-pressed="${k === tab}">${n}</button>`).join('')}</div>`}${purse()}<div id="who">${name}</div>${info ? `<div id="info">${info}</div>` : ''}${arrows(tab === 'cars' ? 'car' : 'part')}${foot}`, 'pickcar' + (tab === 'cars' ? '' : ' shop'), hub);
+        open(`${backBtn}${tab === 'cars' ? `<h2 id="ttl">${KINDS[Y.kind]}</h2>` : `<div id="tabs" role="group" aria-label="Workshop">${[['perf', 'Performance'], ['look', 'Appearance']].map(([k, n]) => `<button data-t="${k}" aria-pressed="${k === tab}">${n}</button>`).join('')}</div>`}${purse()}<div id="who">${name}</div>${info ? `<div id="info">${info}</div>` : ''}${arrows(tab === 'cars' ? 'car' : 'part')}${foot}`, 'pickcar' + (tab === 'cars' ? '' : ' shop'), hub);
         show(more); turnable(); const step = d => { SND.fx('tap'); api.garage(tab, (sel + d + n) % n, d); }; on('prev', () => step(-1)); on('next', () => step(1)); on('bk', () => back());
         document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { SND.fx('tap'); if (b.dataset.t !== tab) api.garage(b.dataset.t); });
       };
@@ -150,9 +150,9 @@ const UI = (() => {
         document.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { SND.fx('tap'); pick(+b.dataset.i); }); pick(at);
         on('go', () => { if (at === mine[key] || S.money < cost(at)) return; S.money -= cost(at); c[key] = at; re(); api.garage(tab, sel); });
       } else {
-        const full = S.cars.length >= S.cap, tr = full ? Math.round(C.price * .6) : 0, { k, paint } = sale(sel), q = CARS.list[k], pr = q.price - tr;
-        page(q.name, tr && !own(k) ? 'Your ' + C.name + ' is part of the payment' : '', `<div id="stats">${bars(q)}${btn('go', own(k) ? 'Owned' : 'Buy, ' + money(pr), 0, own(k) || S.money < pr)}</div>`, SALE.length, {});
-        on('go', () => { if (S.money < pr || own(k)) return; S.money -= pr; const n = { k, paint, cond: 100 }; if (full) S.cars[S.cur] = n; else { S.cars.push(n); S.cur = S.cars.length - 1; } re(); api.garage(tab, sel); });
+        const { k, paint } = sale(sel), q = CARS.list[k], pr = q.price; for (const d of [1, -1]) CARS.fetch(sale((sel + d + SALE.length) % SALE.length).k, true); CARS.fetch(k); // the neighbours are built ahead
+        page(q.name, '', `<div id="stats">${bars(q)}${btn('go', own(k) ? 'Owned' : 'Buy, ' + money(pr), 0, own(k) || S.money < pr)}</div>`, SALE.length, {});
+        on('go', () => { if (S.money < pr || own(k)) return; S.money -= pr; const n = { k, paint, cond: 100 }; S.cars.push(n); S.cur = S.cars.length - 1; re(); api.garage(tab, sel); });
       }
     },
     // The apartment: couch to sleep, computer for the cars, door to the street. The picture follows the time and the weather
@@ -203,7 +203,7 @@ const UI = (() => {
     },
     // The map fills the page: drag to move, pinch to zoom, tap a place or a street to set a route
     map(onBack) {
-      const M = G.mission, L = M ? [] : markers(), w = () => innerWidth, h = () => innerHeight, prize = m => ({ garage: 'upgrades and cars', home: 'rest and paint' })[m.k] || 'prize ' + money(RACES[m.k].prize), B = [120, -190, 2880, 2360];
+      const M = G.mission, L = M ? [] : markers(), w = () => innerWidth, h = () => innerHeight, prize = m => ({ garage: m.sells, home: 'rest and change car' })[m.k] || 'prize ' + money(RACES[m.k].prize), B = [120, -190, 2880, 2360];
       open(`<canvas id="map" aria-label="Map of Newhall"></canvas>${topBar('Close the map', 1)}<button class="round" id="me" aria-label="Show my car"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2l5.5 13.5L9 12.3l-5.5 3.2z"/></svg></button><div id="pick"></div>`, 'map', onBack);
       const c = $('map'), g = c.getContext('2d'), V = { s: 1, x: G.p.x, z: G.p.z }, least = () => Math.min(h() * .94 / (B[3] - B[1]), w() * .96 / (B[2] - B[0])), most = 2.6; let tile = null, wait = 0;
       const T = q => [(q.x - V.x) * V.s + w() / 2, (q.z - V.z) * V.s + h() / 2], at = (x, y) => ({ x: (x - w() / 2) / V.s + V.x, z: (y - h() / 2) / V.s + V.z });
@@ -215,7 +215,14 @@ const UI = (() => {
         if (!c.isConnected) return; const D = dense(), u = unit; if (c.width !== Math.round(w() * D) || c.height !== Math.round(h() * D)) { c.width = Math.round(w() * D); c.height = Math.round(h() * D); } sheetNow(sharp); const k = V.s / tile.s, o = T(tile); g.setTransform(D, 0, 0, D, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, w(), h()); g.drawImage(tile.c, o[0] - tile.w * k / 2, o[1] - tile.h * k / 2, tile.w * k, tile.h * k);
         g.textAlign = 'center'; g.textBaseline = 'middle'; if (V.s < .55) { g.font = `500 ${u * 2}px "Instrument Sans",sans-serif`; g.fillStyle = 'rgba(255,255,255,.5)'; for (const [t, x, z] of [['City', 2110, 1090], ['Port', 1600, 2205], ['Residential', 960, 1640], ['Upstate', 1000, 700]]) g.fillText(t, ...T({ x, z })); }
         if (G.route) glow(g, G.route.map(q => { const t = T(q); return { x: t[0], z: t[1] }; }), u * .45); if (M && M.zone) { const q = T(M.zone); g.fillStyle = OR + '66'; g.beginPath(); g.arc(q[0], q[1], M.zone.r * V.s, 0, 7); g.fill(); }
-        const used = [], F = G.waypoint; for (const m of top(M ? markers() : L)) { const q = T(m), hot = m.k === 'goal' || (F && dist(m, F) < 2); if (q[0] < -200 || q[1] < -30 || q[0] > w() + 200 || q[1] > h() + 30) continue; place(g, ...q, u * (hot ? .95 : .75), hot, m.k); if (!m.label) continue; g.font = `600 ${u * 1.4}px "Instrument Sans",sans-serif`; const wd = g.measureText(m.label).width + u * 1.6, l = q[0] + wd + u * 2 > w() - u || used.some(b => Math.abs(b[1] - q[1]) < u * 2.8 && b[0] > q[0] && b[0] - q[0] < wd + u * 3), x = l ? q[0] - u * 1.8 - wd : q[0] + u * 1.8; g.fillStyle = hot ? '#fff' : 'rgba(17,19,21,.88)'; g.fillRect(x, q[1] - u * 1.25, wd, u * 2.5); g.fillStyle = hot ? '#111315' : '#fff'; g.textAlign = 'left'; g.fillText(m.label, x + u * .8, q[1] + 1); used.push(q); }
+        const used = [], F = G.waypoint; for (const m of top(M ? markers() : L)) { const q = T(m), hot = m.k === 'goal' || (F && dist(m, F) < 2); if (q[0] < -200 || q[1] < -30 || q[0] > w() + 200 || q[1] > h() + 30) continue; place(g, ...q, u * (hot ? .95 : .75), hot, m.k); if (m.label) used.push({ m, q, hot }); }
+        // names: the most important first, on the side (or above or below) where they cover nothing
+        const box = []; g.font = `600 ${u * 1.4}px "Instrument Sans",sans-serif`; g.textAlign = 'left';
+        for (const { m, q, hot } of used.reverse().sort((a, b) => b.hot - a.hot)) {
+          const wd = g.measureText(m.label).width + u * 1.6, r = u * 1.8, free = ([x, y]) => x > u && x + wd < w() - u && !box.some(b => x < b[0] + b[2] && b[0] < x + wd && Math.abs(y - b[1]) < u * 2.6) && !used.some(o => o.m !== m && o.q[0] > x - u && o.q[0] < x + wd + u && Math.abs(y - o.q[1]) < u * 2);
+          const at = [[q[0] + r, q[1]], [q[0] - r - wd, q[1]], [q[0] - wd / 2, q[1] - u * 3], [q[0] - wd / 2, q[1] + u * 3]].find(free) || (hot ? [q[0] + r, q[1]] : null); if (!at) continue;
+          box.push([...at, wd]); g.fillStyle = hot ? '#fff' : 'rgba(17,19,21,.88)'; g.fillRect(at[0], at[1] - u * 1.25, wd, u * 2.5); g.fillStyle = hot ? '#111315' : '#fff'; g.fillText(m.label, at[0] + u * .8, at[1] + 1);
+        }
         if (F && !L.some(m => dist(m, F) < 2)) place(g, ...T(F), u * .95, 1); arrow(g, ...T(G.p), u * 1.5, G.p.h);
       };
       const soon = () => { if (!wait) { wait = 1; requestAnimationFrame(() => { wait = 0; paint(); }); } };
