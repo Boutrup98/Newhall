@@ -69,6 +69,9 @@ const GFX = (() => {
     if(m==14){ float r=length(vU); if(r>1.) discard; o=vec4(0.,0.,0.,vD.x*(1.-r*r)); return; }
     o=vec4(col*(.6+emis*.5),vD.x*.8);
     #else
+    #ifdef SOFT
+    if(m==17||m==18){ float w=vU.x+(fbm(vW.xz*.16)-.5)*1.1+(fbm(vW.xz*.9+7.)-.5)*.5+(ns(vW.xz*5.)-.5)*.16; if(w<.5) discard; col*=.9+.1*smoothstep(.5,.62,w); if(m==17) col=mix(col,vC.rgb*vC.rgb*vec3(1.35,.95,.8),.3*smoothstep(.72,.5,w)); m=4; }
+    #endif
     vec3 N=normalize(vN), V=normalize(eye-vW); if(m==11&&dot(N,V)<0.) N=-N;
     if(m==3) col=pow(tint,vec3(2.2))*vC.rgb*.8;
     float mx=max(vC.r,max(vC.g,vC.b)), mn=min(vC.r,min(vC.g,vC.b)); if((m==4||m==0||m==8)&&mx-mn<.27&&vC.b>=vC.g) col=vec3(dot(col,vec3(.3,.5,.2)))*vec3(1.02,1.,.95);
@@ -163,7 +166,7 @@ const GFX = (() => {
   const NAMES = ['VP', 'M', 'time', 'eye', 'focus', 'tint', 'tex', 'noi', 'wet', 'rain', 'emis', 'winLit', 'fogD', 'sunD', 'sunC', 'skyC', 'horC', 'gndC', 'fogC', 'lampC', 'res', 'refl', 'headP', 'headD', 'shad'];
   // One source, several small programs: only the ones that need it pay for discard, sky or reflections.
   const make = defs => { const p = gl.createProgram(), H = '#version 300 es\n' + defs.map(d => `#define ${d}\n`).join('') + (defs.includes('REFL') ? '#define BRICK false\n' : '#define BRICK true\n'); gl.attachShader(p, sh(gl.VERTEX_SHADER, H + VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, H + FS)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p)); const U = { p }; for (const k of NAMES) U[k] = gl.getUniformLocation(p, k); U.lamps = gl.getUniformLocation(p, 'lamps[0]'); return U; };
-  const PR = { item: make(['ITEM']), wall: make(['WALL']), cut: make(['WALL', 'CUT']), ground: make(['GROUND']), refl: make(['REFL', 'WALL']), blend: make(['BLEND']), sky: make(['SKY']), shadow: make(['SHADOW']) };
+  const PR = { item: make(['ITEM']), wall: make(['WALL']), cut: make(['WALL', 'CUT']), ground: make(['GROUND']), soft: make(['GROUND', 'SOFT']), refl: make(['REFL', 'WALL']), blend: make(['BLEND']), sky: make(['SKY']), shadow: make(['SHADOW']) };
   { // tiling noise, computed once: r = value noise, g = four octaves of it. 64 cells across.
     const N = 512, px = new Uint8Array(N * N * 4), lat = new Float32Array(64 * 64); let sd = 7; for (let i = 0; i < 4096; i++) lat[i] = (sd = sd * 16807 % 2147483647) / 2147483647;
     const v = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); const L = (a, b) => lat[(a & 63) + (b & 63) * 64]; return (L(i, j) * (1 - f) + L(i + 1, j) * f) * (1 - g) + (L(i, j + 1) * (1 - f) + L(i + 1, j + 1) * f) * g; };
@@ -293,7 +296,7 @@ const GFX = (() => {
     gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, T.sh.t); gl.activeTexture(gl.TEXTURE0);
     if (wet) { gl.bindFramebuffer(gl.FRAMEBUFFER, T.m.f); gl.viewport(0, 0, T.m.w, T.m.h); clear(); use(PR.refl, mul(VP, new Float32Array([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]))); world(s.mirror); items(true); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.m.t); gl.activeTexture(gl.TEXTURE0); }
     // nearest things first, so hidden pixels are never shaded
-    gl.bindFramebuffer(gl.FRAMEBUFFER, T.c); gl.viewport(0, 0, w, h); clear(); use(PR.item, VP); items(); use(s.cut ? PR.cut : PR.wall, VP); world(s.walls); use(PR.ground, VP); world(s.ground);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, T.c); gl.viewport(0, 0, w, h); clear(); use(PR.item, VP); items(); use(s.cut ? PR.cut : PR.wall, VP); world(s.walls); use(PR.ground, VP); world(s.ground); if (s.soft) { use(PR.soft, VP); s.soft.draw(); }
     if (!s.cut) { use(PR.sky, VP); gl.depthMask(false); gl.uniformMatrix4fv(U.M, false, model(...s.eye)); sky.draw(); }
     use(PR.blend, VP); gl.enable(gl.BLEND); gl.depthMask(false); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); for (const it of s.blobs || []) { gl.uniformMatrix4fv(U.M, false, it.m); it.buf.draw(); } gl.uniformMatrix4fv(U.M, false, I); if (s.skid) s.skid.draw(); gl.blendFunc(gl.ONE, gl.ONE); for (const b of s.glows) b.draw(); for (const it of s.glowItems) { gl.uniformMatrix4fv(U.M, false, it.m); it.buf.draw(); }
     gl.uniformMatrix4fv(U.M, false, I); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); if (s.dyn) s.dyn.draw();
