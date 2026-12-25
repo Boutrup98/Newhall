@@ -199,7 +199,8 @@ const W = (() => {
 
   // Special places --------------------------------------------------------------------------------------
   function places() {
-    const rs = M.edges.find(e => e.name === 'Linden Way' && e.len > 100), hp = M.at(rs, rs.len / 2, 2.4); loc.home = { x: hp.x, z: hp.z, h: hp.h };
+    // the first home: an apartment on Brick Lane, by the park
+    const rs = M.edges.find(e => e.name === 'Brick Lane' && Math.abs(M.at(e, e.len / 2).x - 2260) < 40), hp = M.at(rs, rs.len / 2, 2.4); loc.home = { x: hp.x, z: hp.z, h: hp.h };
     { // garage, one city block
       const [x, z] = M.cg(-157, 45), a = M.CA; claim(x, z, 40, 32, a, 0, true); const P = (u, v) => ({ x: x + Math.cos(a) * u - Math.sin(a) * v, z: z + Math.sin(a) * u + Math.cos(a) * v }), box = (u, v, hx, hz, H) => { const p = P(u, v); solid(p.x, p.z, hx, hz, a, H); };
       loc.garage = { ...P(4, 14), h: a + Math.PI / 2, name: 'the garage' }; box(-27, -8, 13, 24, 8); box(34, -29, .5, .5); for (let i = 0; i < 4; i++) { const p = P(-4 + i * 9, -22); display.push({ x: p.x, z: p.z, h: a + Math.PI / 2, k: i }); box(-4 + i * 9, -22, 1.3, 2.7, 1.4); }

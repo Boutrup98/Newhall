@@ -5,7 +5,7 @@ const UI = (() => {
   const OR = '#ff6a2b';
   let ctxF = null, tT, keys = {}, ptr = { s: 0, gas: 0, brake: 0, hand: 0 }, base, back = null, unit = 10, redraw = null, fadeG = null;
   const measure = () => { unit = parseFloat(getComputedStyle(document.documentElement).fontSize); if (redraw && !$('panel').hidden) redraw(); if (G.show) G.show.n = 3; };
-  const panel = (html, cls = '') => { const p = $('panel'); G.show = null; G.flat = cls === 'map' || cls === 'dash'; redraw = null; p.className = cls; p.innerHTML = html; p.hidden = false; api.hud(false); Object.assign(ptr, { s: 0, gas: 0, brake: 0, hand: 0 }); return p; };
+  const panel = (html, cls = '') => { const p = $('panel'); G.show = null; G.flat = cls === 'map' || cls.startsWith('dash'); redraw = null; p.className = cls; p.innerHTML = html; p.hidden = false; api.hud(false); Object.assign(ptr, { s: 0, gas: 0, brake: 0, hand: 0 }); return p; };
   const open = (html, cls, onBack) => { G.mode = 'menu'; back = onBack || close; return panel(html, cls); };
   const sheet = (html, onBack) => open(`<div class="sheet">${html}</div>`, '', onBack);
   // the left column used by every menu
@@ -14,7 +14,9 @@ const UI = (() => {
   const ln = (a, b, on, i) => `<button class="ln ${on ? 'on' : ''}" data-i="${i}"><span>${a}</span><span>${b}</span></button>`;
   const lines = f => document.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { SND.start(); SND.fx('tap'); f(+b.dataset.i); });
   const purse = () => `<div class="purse">${money(G.S.money)}</div>`, found = () => Math.round(G.S.edges.length / W.edges.length * 100) + '%';
-  const close = () => { $('panel').hidden = true; $('panel').innerHTML = ''; back = null; redraw = null; G.show = null; G.flat = false; if (G.mode === 'menu') { G.mode = G.race ? 'race' : 'drive'; api.hud(true); } };
+  let desk = false; // true while the car system is used on the computer at home
+  const leave = () => desk ? api.home() : close();
+  const close = () => { desk = false; $('panel').hidden = true; $('panel').innerHTML = ''; back = null; redraw = null; G.show = null; G.flat = false; if (G.mode === 'menu') { G.mode = G.race ? 'race' : 'drive'; api.hud(true); } };
   const on = (id, f) => { const e = $(id); if (e) e.onclick = () => { SND.start(); SND.fx('tap'); f(e); }; };
 
   // Maps: thin roads on black with one glowing orange route ---------------------------
@@ -62,13 +64,15 @@ const UI = (() => {
   const ray = [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4, c = Math.cos(a), s = Math.sin(a), n = v => v.toFixed(1); return `M${n(12 + c * 7.6)} ${n(12 + s * 7.6)}L${n(12 + c * 10)} ${n(12 + s * 10)}`; }).join(''), CLOUD = 'M7 15a4.5 4.5 0 0 1 .4-9 5.5 5.5 0 0 1 10.5 1.6A3.8 3.8 0 0 1 17.5 15z';
   const sky = n => { const k = n.toLowerCase(), g = /rain/.test(k) ? `<path d="${CLOUD}"/><path class="l" d="M8 18l-1 3M12.5 18l-1 3M17 18l-1 3"/>` : /cloud|overcast/.test(k) ? `<path d="${CLOUD}" transform="translate(0 2)"/>` : /clear/.test(k) ? '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>' : `<circle cx="12" cy="12" r="4.6"/><path class="l" d="${ray}"/>`; return `<svg viewBox="0 0 24 24" aria-hidden="true">${g}</svg>${esc(n)}`; };
   const signal = () => { const d = Math.hypot(G.p.x - 2000, G.p.z - 1350), n = d < 700 ? 4 : d < 1050 ? 3 : d < 1450 ? 2 : 1; return `<svg class="sig" viewBox="0 0 22 16" role="img" aria-label="Signal ${n} of 4">${[0, 1, 2, 3].map(i => `<rect x="${i * 6}" y="${(11 - i * 3.6).toFixed(1)}" width="4" height="${(5 + i * 3.6).toFixed(1)}" rx="1"${i < n ? '' : ' opacity=".28"'}/>`).join('')}</svg>`; };
-  const status = () => `${AUTO.avg ? Math.round(1 / AUTO.avg) + ' frames per second, g' : 'G'}raphics ${['low', 'medium', 'high'][GFX.getTier()]} ${Math.round(GFX.getQuality() * 100)}%, version 0.10`;
+  const status = () => `${AUTO.avg ? Math.round(1 / AUTO.avg) + ' frames per second, g' : 'G'}raphics ${['low', 'medium', 'high'][GFX.getTier()]} ${Math.round(GFX.getQuality() * 100)}%, version 0.11`;
   const GEAR = '<circle class="l" cx="12" cy="12" r="5"/><path class="l" d="' + [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = (i + .5) * Math.PI / 4, c = Math.cos(a), s = Math.sin(a), n = v => v.toFixed(1); return `M${n(12 + c * 5.4)} ${n(12 + s * 5.4)}L${n(12 + c * 9)} ${n(12 + s * 9)}`; }).join('') + '"/>';
-  const topBar = (shut, app) => `${app ? '<button class="round" id="bk" aria-label="Back to the car screen"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M15 9H3M8 4L3 9l5 5"/></svg></button>' : ''}<div id="tb"><div><b>${DAY.text(G.S.time)}</b><span>${sky(WX.name(G.S.time))}</span></div><span>GPS${signal()}</span></div><button class="round" id="x" aria-label="${shut}"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3l12 12M15 3L3 15"/></svg></button>`;
+  const topBar = (shut, app, gps = 1) => `${app ? '<button class="round" id="bk" aria-label="Back to the car screen"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M15 9H3M8 4L3 9l5 5"/></svg></button>' : ''}<div id="tb"><div><b>${DAY.text(G.S.time)}</b><span>${sky(WX.name(G.S.time))}</span></div>${gps ? `<span>GPS${signal()}</span>` : ''}</div>${shut ? `<button class="round" id="x" aria-label="${shut}"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3l12 12M15 3L3 15"/></svg></button>` : ''}`;
   function plan(c, fit, route) { // the box fit = [x0, z0, x1, z1] fills the free area beside the menu
     const A = area(), D = dense(), g = c.getContext('2d'), w = innerWidth, h = innerHeight; c.width = w * D; c.height = h * D; const s = Math.min(A.w * .9 / (fit[2] - fit[0]), A.h * .86 / (fit[3] - fit[1])), V = { s, x: (fit[0] + fit[2]) / 2 - (A.x + A.w / 2 - w / 2) / s, z: (fit[1] + fit[3]) / 2 - (A.y + A.h / 2 - h / 2) / s }, T = q => [(q.x - V.x) * s + w / 2, (q.z - V.z) * s + h / 2];
     city(g, V, w, h, D); glow(g, route.map(q => { const t = T(q); return { x: t[0], z: t[1] }; }), unit * .45); return { g, T };
   }
+  // Outlines of the door, the couch and the desk in the picture of the apartment (from tools/apartment.js)
+  const OUTLINE = 'M235 218L233 220L261 656L267 659L438 613L440 611L421 222L416 219zM590 489L592 577L596 581L611 584L612 598L618 602L629 603L638 600L641 597L642 589L650 589L949 634L959 637L959 653L962 656L978 658L989 652L990 641L1001 642L1030 628L1043 627L1049 624L1053 617L1079 605L1083 601L1083 508L1074 495L1061 489L1061 460L1053 449L1044 445L719 419L686 426L681 431L677 443L676 462L598 478zM1159 517L1158 533L1172 537L1169 680L1171 682L1188 684L1239 648L1242 544L1260 546L1260 567L1249 575L1249 584L1259 590L1263 603L1263 618L1256 626L1257 642L1266 650L1305 656L1308 664L1327 668L1326 698L1323 702L1267 701L1253 711L1252 728L1257 731L1273 732L1279 726L1280 721L1299 722L1287 730L1281 740L1280 758L1282 760L1302 762L1308 756L1308 746L1337 728L1344 728L1377 751L1377 764L1379 766L1396 770L1404 763L1405 745L1401 740L1418 742L1426 736L1426 719L1413 710L1355 703L1358 664L1384 667L1392 664L1411 646L1425 646L1432 641L1433 602L1447 588L1448 581L1443 575L1437 573L1423 574L1402 592L1400 601L1402 561L1495 570L1496 591L1491 685L1502 689L1638 708L1636 753L1652 758L1659 757L1662 754L1677 707L1684 590L1700 553L1701 535L1696 532L1649 528L1648 510L1644 507L1644 499L1639 496L1577 492L1566 501L1566 506L1560 512L1559 520L1414 506L1415 500L1498 506L1504 502L1509 388L1507 386L1335 376L1316 377L1313 380L1310 488L1320 492L1389 497L1389 504L1266 494L1263 481L1239 478L1229 482L1226 490L1207 495z';
   // Garage and home: the real car on the right, with notes pointing at its parts --------------
   const PARTS = { wing: [-1.9, .95, .55], hood: [1.45, .72, .3], wheel: [1.42, .34, .98], roof: [-.35, 1.18, .2] };
   function calls(L) { return `<svg id="lines" aria-hidden="true"></svg>${L.map(([part, t, d], i) => `<div class="call" id="call${i}" data-part="${part}"><b>${t}</b><span>${d}</span></div>`).join('')}`; }
@@ -112,7 +116,7 @@ const UI = (() => {
     burst(t) { const b = $('burst'); b.textContent = t; b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); },
     fade(f) { $('fade').classList.add('on'); $('burst').classList.remove('on'); api.hud(false); setTimeout(() => { $('panel').hidden = true; back = null; G.show = null; G.flat = false; f(); setTimeout(() => $('fade').classList.remove('on'), 90); }, 300); },
     title() {
-      G.mode = 'title'; const s = G.load(); panel(`<div id="title"><h1>Newhall</h1><p>Open-city driving</p><div class="acts">${s ? '<button class="btn" id="cont">Continue</button>' : ''}<button class="btn ${s ? 'alt' : ''}" id="new">New game</button></div></div>`, 'title'); on('new', () => api.fade(newGame)); on('cont', () => api.fade(resume)); back = null;
+      desk = false; G.mode = 'title'; const s = G.load(); panel(`<div id="title"><h1>Newhall</h1><p>Open-city driving</p><div class="acts">${s ? '<button class="btn" id="cont">Continue</button>' : ''}<button class="btn ${s ? 'alt' : ''}" id="new">New game</button></div></div>`, 'title'); on('new', () => api.fade(newGame)); on('cont', () => api.fade(resume)); back = null;
     },
     result(t, rows, cb) { open(purse() + side('<small>Newhall</small>', t, '', `<div class="list">${rows.map(([a, b]) => `<div class="kv"><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join('')}</div>`, btn('ok', 'Keep driving')), '', () => { close(); cb && cb(); }); on('ok', () => back()); },
     help() { setTimeout(() => api.toast('Steer left, pedals right', 'Let go of the wheel and the car lines up with the road'), 500); setTimeout(() => G.mode === 'drive' && api.toast('The city is yours', 'Tap the small map to find races, the garage and your home'), 5200); },
@@ -134,11 +138,18 @@ const UI = (() => {
       }
       document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { SND.fx('tap'); api.garage(b.dataset.t); }); on('x', () => back());
     },
-    home(sel = G.S.cur) {
-      const S = G.S, c = S.cars[sel], C = CARS.list[c.k], cur = sel === S.cur; park(); const re = i => { const p = G.p; G.p = ownCar(p.x, p.z, p.h); G.save(); api.home(i); };
-      bay({ tab: 'Home', title: C.name, sub: `${found()} of the streets found, ${S.ramps.length} of ${W.ramps.length} jumps.`, rows: S.cars.map((o, i) => [CARS.list[o.k].name, i === S.cur ? 'Driving' : Math.round(o.cond) + '%']), sel, pick: i => api.home(i), car: c, notes: [['roof', 'Condition', Math.round(c.cond) + '%']], acts: btn('go', cur ? 'Driving' : 'Drive this', 0, cur) + btn('x', 'Leave', 1),
-        extra: `<div class="tray"><div>${CARS.paints.map((q, i) => `<button class="sw ${i === c.paint ? 'on' : ''}" data-p="${i}" style="background:${css(q)}" aria-label="Paint ${i + 1}"></button>`).join('')}</div><div><small>It is ${DAY.text(S.time)}. Sleep until</small>${[['Morning', 7], ['Midday', 12], ['Sunset', 18.7], ['Night', 22]].map(([n, h]) => `<button class="chip" data-h="${h}">${n}</button>`).join('')}</div></div>` });
-      on('go', () => { S.cur = sel; re(sel); }); on('x', () => back()); document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { c.paint = +b.dataset.p; SND.fx('click'); re(sel); }); document.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { SND.fx('tap'); api.fade(() => { S.time = +b.dataset.h; G.save(); close(); }); });
+    // The apartment: couch to sleep, computer for the cars, door to the street. The picture follows the time and the weather
+    home() {
+      desk = false; park(); const S = G.S, h = S.time, light = h < 5.5 || h >= 20.5 ? 'night' : WX.name(h) === 'Rain' ? 'rain' : h < 9.5 ? 'morning' : h < 16.5 ? 'day' : 'evening', spot = (id, n, x, y, w, t, X, Y) => `<button class="spot" id="${id}" style="left:${x}%;top:${y}%;width:${w}%;height:${t}%"><span style="left:${(X - x) / w * 100}%;top:${(Y - y) / t * 100}%">${n}</span></button>`;
+      open(`<div id="room"><img src="img/home-${light}.webp" alt="Your apartment"><svg viewBox="0 0 1920 888" aria-hidden="true"><path d="${OUTLINE}"/></svg>${spot('door', 'Go out', 12, 24, 11.5, 50, 17, 21.2)}${spot('couch', 'Sleep', 30, 47, 26.5, 28, 32, 46.6)}${spot('desk', 'Computer', 60, 42, 29, 46, 79.3, 87)}</div>` + topBar('', 0, 0) + purse() + '<h2 id="ttl">Home</h2>', 'dash room', api.out);
+      on('door', api.out); on('desk', () => { desk = true; api.car(); }); on('couch', () => api.fade(() => { S.time = DAY.isDay(h) ? 22 : 7; G.save(); api.home(); })); // by day you sleep until night, by night until morning
+    },
+    // On the way out you choose a car, if you have more than one
+    out() { if (G.S.cars.length < 2) close(); else { desk = false; api.cars(); } },
+    cars(sel = G.S.cur) {
+      const S = G.S, c = S.cars[sel], C = CARS.list[c.k];
+      bay({ tab: 'Choose a car', title: C.name, sub: C.note, rows: S.cars.map((o, i) => [CARS.list[o.k].name, i === S.cur ? 'Last used' : '']), sel, pick: i => api.cars(i), car: c, notes: [['roof', 'Condition', Math.round(c.cond) + '%'], ['hood', 'Top speed', Math.round(C.top * 3.6) + ' km/h']], acts: btn('go', 'Drive') + btn('x', 'Back', 1), leave: () => api.home() });
+      on('go', () => { S.cur = sel; const p = G.p; G.p = ownCar(p.x, p.z, p.h); snapCam(); G.save(); close(); }); on('x', () => back());
     },
     race(id) {
       const D = RACES[id], S = G.S, P = W.path(D.way, D.laps || 1), again = S.done[id] && id !== 'pink', t = { r1: 'Two laps around the market. The side streets are closed.', r2: 'Over the river, through the suburbs and back again.', r3: 'From the port to the far farms. One way, flat out.', r4: 'The whole ring road around city and country.', pink: 'One rival, one lap. Put up $300 to win $1,200.' }[id], kv = (a, b) => `<div class="kv"><span>${a}</span><span>${b}</span></div>`;
@@ -146,20 +157,18 @@ const UI = (() => {
       const X = P.pts.map(q => q.x), Z = P.pts.map(q => q.z); redraw = () => { const { g, T } = plan($('map'), [Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z)], P.pts), a = T(P.pts[0]), e = T(P.pts[P.pts.length - 1]), r = unit * .75, tag = (q, n) => { g.font = `600 ${unit * 1.4}px "Instrument Sans",sans-serif`; const w = g.measureText(n).width + unit * 2; const x = q[0] + unit * 1.8 + w > innerWidth ? q[0] - unit * 1.8 - w : q[0] + unit * 1.8; g.fillStyle = '#fff'; g.fillRect(x, q[1] - unit * 1.3, w, unit * 2.6); g.fillStyle = '#111315'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(n, x + unit, q[1] + 1); }; if (Math.hypot(a[0] - e[0], a[1] - e[1]) > unit * 4) { place(g, ...e, r); tag(e, 'Finish'); } place(g, ...a, unit * .95, 1); tag(a, 'Start'); }; redraw();
       on('x', close); on('go', () => { park(); begin(id); });
     },
-    pause() {
-      const S = G.S, R = G.race, keep = () => { SND.set(S.sound, S.music); G.save(); api.pause(); }, L = [!R && ['Map', found() + ' found', () => api.map()], (G.mission || R) && [R ? 'Leave race' : 'Drop this job', '', () => { close(); if (R) endRace(false); else failJob('You dropped it'); }], ['Sound', S.sound ? 'On' : 'Off', () => { S.sound = !S.sound; keep(); }], ['Music', S.music ? 'On' : 'Off', () => { S.music = !S.music; keep(); }], ['Graphics', AUTO.mode[0].toUpperCase() + AUTO.mode.slice(1), () => { const m = ['auto', 'low', 'medium', 'high']; AUTO.set(m[(m.indexOf(AUTO.mode) + 1) % 4]); keep(); }], ['Title screen', '', () => { park(); G.save(); G.race = null; G.mission = null; G.bars = []; G.wrecks = []; G.route = G.lane = null; api.count(''); api.title(); }]].filter(Boolean);
-      open(purse() + side('<small>Newhall</small>', 'Paused', '', `<div class="list">${L.map((l, i) => ln(l[0], l[1], 0, i)).join('')}</div>`, btn('r', 'Keep driving')) + `<p class="note">${status()}</p>`, ''); on('r', close); lines(i => L[i][2]());
-    },
-    // The settings app: the same choices as in the pause menu
-    settings() {
-      const S = G.S, M = ['auto', 'low', 'medium', 'high'], name = m => m[0].toUpperCase() + m.slice(1), sw = (id, n, on) => `<button class="set" id="${id}" role="switch" aria-checked="${on}"><span>${n}</span><i></i></button>`, keep = () => { SND.set(S.sound, S.music); G.save(); api.settings(); };
-      open(topBar('Close settings', 1) + `<h2 id="ttl">Settings</h2><div id="sets">${sw('snd', 'Sound', S.sound)}${sw('mus', 'Music', S.music)}<div class="set"><span>Graphics</span><div role="group" aria-label="Graphics">${M.map(m => `<button id="g-${m}" aria-pressed="${AUTO.mode === m}">${name(m)}</button>`).join('')}</div></div><p>${status()}</p></div>`, 'dash', () => api.car());
-      on('bk', () => api.car()); on('x', close); on('snd', () => { S.sound = !S.sound; keep(); }); on('mus', () => { S.music = !S.music; keep(); }); for (const m of M) on('g-' + m, () => { AUTO.set(m); keep(); });
+    // The pause button and the phone's back button open the settings app
+    pause() { api.settings(close); },
+    settings(onBack) {
+      const S = G.S, R = G.race, M = ['auto', 'low', 'medium', 'high'], name = m => m[0].toUpperCase() + m.slice(1), sw = (id, n, on) => `<button class="set" id="${id}" role="switch" aria-checked="${on}"><span>${n}</span><i></i></button>`, keep = () => { SND.set(S.sound, S.music); G.save(); api.settings(onBack); };
+      open(topBar('Close settings', !R) + `<h2 id="ttl">Settings</h2><div id="sets">${sw('snd', 'Sound', S.sound)}${sw('mus', 'Music', S.music)}<div class="set"><span>Graphics</span><div role="group" aria-label="Graphics">${M.map(m => `<button id="g-${m}" aria-pressed="${AUTO.mode === m}">${name(m)}</button>`).join('')}</div></div><div id="more">${R || G.mission ? btn('quit', R ? 'Leave race' : 'Drop this job', 1) : ''}${btn('ts', 'Title screen', 1)}<p>${status()}</p></div></div>`, 'dash', onBack || (() => api.car()));
+      on('bk', () => api.car()); on('x', leave); on('snd', () => { S.sound = !S.sound; keep(); }); on('mus', () => { S.music = !S.music; keep(); }); for (const m of M) on('g-' + m, () => { AUTO.set(m); keep(); });
+      on('quit', () => { close(); if (R) endRace(false); else failJob('You dropped it'); }); on('ts', () => { park(); G.save(); G.race = null; G.mission = null; G.bars = []; G.wrecks = []; G.route = G.lane = null; api.count(''); api.title(); });
     },
     // The car's own screen; each app is an icon here
     car() {
       const apps = [['gps', 'GPS', '<path d="M12 3l7 17-7-4-7 4z"/>', () => api.map(() => api.car())], ['settings', 'Settings', GEAR, () => api.settings()]];
-      open(topBar('Close the car screen') + `<div id="apps">${apps.map(([id, n, p]) => `<button id="app-${id}"><i><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg></i>${n}</button>`).join('')}</div>`, 'dash'); on('x', close); for (const a of apps) on('app-' + a[0], a[3]);
+      open(topBar('Close the car screen') + `<div id="apps">${apps.map(([id, n, p]) => `<button id="app-${id}"><i><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg></i>${n}</button>`).join('')}</div>`, 'dash', desk ? () => api.home() : null); on('x', leave); for (const a of apps) on('app-' + a[0], a[3]);
     },
     // The map fills the page: drag to move, pinch to zoom, tap a place or a street to set a route
     map(onBack) {
@@ -180,8 +189,8 @@ const UI = (() => {
       };
       const soon = () => { if (!wait) { wait = 1; requestAnimationFrame(() => { wait = 0; paint(); }); } };
       const info = () => {
-        const F = G.waypoint, m = F && L.find(m => dist(m, F) < 2), a = M ? M.title : F ? F.name || 'Your route' : found() + ' of Newhall found', b = M ? esc(M.sub) + (G.route ? ' ' + away() + ' away.' : '') : F ? away() + ' away' + (m ? ', ' + prize(m) : '') : 'Tap a place or a street to set a route';
-        $('pick').innerHTML = `<b>${esc(a)}</b><span>${b}</span>${F && !M ? `<div class="acts">${btn('go', 'Drive there')}${btn('clr', 'Clear', 1)}</div>` : ''}`; on('go', close); on('clr', () => set(null));
+        const F = G.waypoint, m = F && L.find(m => dist(m, F) < 2), a = M ? M.title : F ? F.name || 'Your route' : found() + ' of Newhall found, ' + G.S.ramps.length + ' of ' + W.ramps.length + ' jumps', b = M ? esc(M.sub) + (G.route ? ' ' + away() + ' away.' : '') : F ? away() + ' away' + (m ? ', ' + prize(m) : '') : 'Tap a place or a street to set a route';
+        $('pick').innerHTML = `<b>${esc(a)}</b><span>${b}</span>${F && !M ? `<div class="acts">${btn('go', 'Drive there')}${btn('clr', 'Clear', 1)}</div>` : ''}`; on('go', () => desk ? api.out() : close()); on('clr', () => set(null));
       };
       const set = t => { G.waypoint = t; G.route = t ? W.gps(G.p.x, G.p.z, t.x, t.z) : null; G.lane = null; info(); paint(); };
       const tap = (x, y) => { if (M) return; const q = at(x, y), m = L.filter(m => dist(m, q) * V.s < unit * 3).sort((a, b) => dist(a, q) - dist(b, q))[0], n = W.nearestEdge(q.x, q.z); if (!m && n.d * V.s > unit * 6) return; SND.fx('click'); set(m ? { x: m.x, z: m.z, name: m.label } : { x: n.x, z: n.z, name: n.e.name }); };
@@ -190,7 +199,7 @@ const UI = (() => {
       c.onpointermove = e => { const f = F.get(e.pointerId); if (!f) return; const a = mid(); moved += Math.hypot(e.clientX - f.x, e.clientY - f.y); f.x = e.clientX; f.y = e.clientY; const b = mid(); if (moved < 9) return; const q = at(a.x, a.y); if (F.size > 1 && a.d > 10) V.s = clamp(V.s * b.d / a.d, least(), most); V.x = q.x - (b.x - w() / 2) / V.s; V.z = q.z - (b.y - h() / 2) / V.s; hold(); soon(); };
       c.onpointerup = c.onpointercancel = e => { if (!F.delete(e.pointerId)) return; if (F.size) return; if (moved < 9 && e.type === 'pointerup') tap(e.clientX, e.clientY); else paint(1); };
       c.onwheel = e => { e.preventDefault(); const q = at(e.clientX, e.clientY); V.s = clamp(V.s * Math.exp(-e.deltaY * .0015), least(), most); V.x = q.x - (e.clientX - w() / 2) / V.s; V.z = q.z - (e.clientY - h() / 2) / V.s; hold(); soon(); };
-      info(); if (G.route) fit([G.p, ...G.route]); else { V.s = h() / 900; hold(); } redraw = () => { hold(); paint(1); }; paint(); on('bk', () => api.car()); on('x', close); on('me', () => { V.x = G.p.x; V.z = G.p.z; V.s = Math.max(V.s, h() / 700); hold(); paint(1); });
+      info(); if (G.route) fit([G.p, ...G.route]); else { V.s = h() / 900; hold(); } redraw = () => { hold(); paint(1); }; paint(); on('bk', () => api.car()); on('x', leave); on('me', () => { V.x = G.p.x; V.z = G.p.z; V.s = Math.max(V.s, h() / 700); hold(); paint(1); });
     },
     bolts(done) {
       const P = [[24, 28], [76, 26], [26, 74], [74, 75]], T0 = 26; let left = T0, n = 0, rot = P.map(() => 0), iv; const nut = '<g stroke="#0a0a0e" stroke-width="5" stroke-linejoin="round"><circle cx="56" cy="56" r="50" fill="rgba(0,0,0,.35)" stroke="none"/><path d="M56 14L92 35V77L56 98L20 77V35Z" fill="#cfc6dd"/><path d="M56 56L92 35V77L56 98Z" fill="#9a90b0" stroke="none"/><circle cx="56" cy="56" r="17" fill="#ff6a2b"/><path d="M56 39V20" stroke-width="7"/></g>';
