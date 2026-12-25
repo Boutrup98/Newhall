@@ -3,10 +3,10 @@
 const $ = i => document.getElementById(i), clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }, dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), money = n => '$' + Math.round(n).toLocaleString('en-US');
 const KEY = 'newhall.save.2', MAPV = 3, STAKE = 300;
 const G = {
-  S: null, mode: 'title', t: 0, cam: { h: 0, x: 0, z: 0, k: 1 }, inp: { steer: 0, gas: 0, brake: 0, hand: 0 }, p: null, traffic: [], puffs: [], skids: [], mission: null, race: null, bars: [], flying: [], waypoint: null, route: null, lane: null, past: [], show: null, flat: false, cut: null, routeT: 0, shake: 0, wrecks: [],
+  S: null, mode: 'title', t: 0, cam: { h: 0, x: 0, z: 0, k: 1 }, inp: { steer: 0, gas: 0, brake: 0, hand: 0 }, p: null, traffic: [], puffs: [], skids: [], mission: null, race: null, bars: [], flying: [], waypoint: null, route: null, lane: null, past: [], show: null, flat: false, cut: null, routeT: 0, shake: 0, hot: [1, .14, .02], wrecks: [],
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.S)); } catch (e) {} },
   load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } },
-  fresh() { return { v: MAPV, time: 18, wx: WX.fresh(), money: 500, jobs: 0, cars: [{ k: 'pomelo', paint: 5, cond: 100 }], cur: 0, cap: 5, edges: [], ramps: [], done: {}, sound: true, music: true }; }
+  fresh() { return { v: MAPV, time: 18, wx: WX.fresh(), money: 500, jobs: 0, cars: [{ k: 'pomelo', paint: 5, cond: 100 }], cur: 0, cap: 5, edges: [], ramps: [], done: {}, sound: true, music: true, theme: 'orange' }; }
 };
 const CG = MAP.cg, RACES = {
   r1: { name: 'Market Loop', way: [CG(105, 180), CG(105, 0), CG(-105, 0), CG(-105, 180), CG(105, 180)], laps: 2, prize: 600, opp: [['pomelo', 2, .9], ['corvid', 4, .88], ['pomelo', 5, .84]] },
@@ -190,7 +190,7 @@ function discover() {
   if (p.landed) { const t = p.landed; p.landed = 0; const r = W.ramps.find(r => dist(r, p) < 60); if (r && t > .5 && !S.ramps.includes(r.id)) { S.ramps.push(r.id); S.money += 150; SND.fx('cash'); UI.toast(r.name, 'Jump ' + S.ramps.length + ' of ' + W.ramps.length + ', bonus ' + money(150)); G.save(); } }
 }
 function toWorld(x, z, h) { G.p = ownCar(x, z, h); G.mode = 'drive'; G.race = null; G.mission = null; G.wrecks = []; G.bars = []; G.traffic.forEach(t => spawnTraffic(t)); snapCam(); G.route = G.lane = null; G.past = []; UI.hud(true); }
-function start() { G.pill = 0; G.henry = G.S.jobs ? 20 + Math.random() * 60 : 16; const Y = W.loc.yard, p = Y.at(0, 7); toWorld(p.x, p.z, Y.a + Math.PI / 2); }
+function start() { UI.theme(G.S.theme); G.pill = 0; G.henry = G.S.jobs ? 20 + Math.random() * 60 : 16; const Y = W.loc.yard, p = Y.at(0, 7); toWorld(p.x, p.z, Y.a + Math.PI / 2); }
 // Home and the garage in the city: the door opens when you come close, and short scenes show the car driving in and out. A tap skips them.
 let door = 0, site = null; // the closer of the two, and how far its door is open
 const atShop = () => site === W.loc.shop, bringing = () => !!G.mission && (!!G.mission.fetch || (G.mission.type === 'pickup' && !!G.mission.phase));
@@ -263,7 +263,7 @@ function chevron(a, q, k, C, al, y, e) { // an open arrowhead: two arms that mee
 function guide(a) {
   const P = [], GAP = 6; if (G.race) { const R = G.race, e = Math.min(R.P.len, G.p.prog + 95); for (let s = Math.ceil((G.p.prog + 6) / GAP) * GAP; s < e; s += GAP) { const q = W.pathAt(R.P, s), b = W.pathAt(R.P, Math.max(0, s - 1.5)), c = W.pathAt(R.P, Math.min(R.P.len, s + 1.5)); P.push({ x: q.x, z: q.z, h: Math.atan2(c.z - b.z, c.x - b.x) }); } }
   else if (G.lane) { const L = G.lane; let k = 0, d = 1e9; for (let i = 0; i < L.length && i < 80; i++) { const e = dist(L[i], G.p); if (e < d) d = e, k = i; } for (let i = k + 6; i < L.length && i < k + 95; i++) if (L[i].r % GAP === 0) P.push(L[i]); } if (!P.length) return;
-  const e = .9 / (G.style ? G.style.expo : 1), n = P.length; for (const dark of [1, 0]) P.forEach((q, i) => chevron(a, q, dark ? .16 : 0, dark ? [0, 0, 0] : [1, .14, .02], Math.min(1, (n - i) / (n * .5)) * (dark ? .55 : 1), dark ? .26 : .29, dark ? 1 : e));
+  const e = .9 / (G.style ? G.style.expo : 1), n = P.length; for (const dark of [1, 0]) P.forEach((q, i) => chevron(a, q, dark ? .16 : 0, dark ? [0, 0, 0] : G.hot, Math.min(1, (n - i) / (n * .5)) * (dark ? .55 : 1), dark ? .26 : .29, dark ? 1 : e));
 }
 // The car on its own, for the garage and home screens
 // The car picker: a slowly turning platform. Changing car gives it a push, and a finger can turn it.
