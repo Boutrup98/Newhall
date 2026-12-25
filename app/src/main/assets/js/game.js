@@ -268,24 +268,29 @@ function guide(a) {
 // The car on its own, for the garage and home screens
 // The car picker: a slowly turning platform. Changing car gives it a push, and a finger can turn it.
 // In the workshop the camera glides to the part you look at, and the car turns so that it can be seen.
-const SHOT = { car: { eye: [0, 3.75, 11], at: [0, .2, 0], fov: .575 } };
+const SHOT = { car: { eye: [0, 3.75, 11], at: [0, .2, 0], fov: .575 }, hub: { eye: [-.9, 1.5, 9], at: [-1, .8, 0], fov: .52 }, colour: { eye: [0, 2.9, 9], at: [0, .28, 0], fov: .56 }, rims: { eye: [-.2, 1.5, 7.2], at: [.1, .28, 0], fov: .52 } };
 function shot(s) {
-  if (!s.part) return SHOT.car; const c = CARS.at(s.k), a = s.want, P = (x, z) => [x * Math.cos(a) - z * Math.sin(a), x * Math.sin(a) + z * Math.cos(a)];
+  if (!s.part) return SHOT.car; if (SHOT[s.part]) return SHOT[s.part]; const c = CARS.at(s.k), a = s.want, P = (x, z) => [x * Math.cos(a) - z * Math.sin(a), x * Math.sin(a) + z * Math.cos(a)];
   if (s.part === 'tyre') { const [x, z] = P(c.wx, c.wz); return { eye: [x + 1.5, 1.2, z + 3.6], at: [x + .3, .46, z - .2], fov: .62 }; }
   if (s.part === 'engine') { const [x, z] = P(c.hood, 0); return { eye: [x + 1.1, 2.9, z + 6], at: [x - .3, 1.25, z - .3], fov: .6 }; }
   return { eye: [.6, 2.3, 8.6], at: [.2, .42, .2], fov: .56 };
 }
+// s: the car in front (k, paint, rim), part: what the camera looks at, want: an angle to turn back to
 function drawTable(dt) {
   const s = G.show, S = DAY.style(12); S.shadow = false; S.wet = S.rain = 0; S.bloom = .05; S.fogC = [.03, .03, .035]; S.fogD = 9e9; S.expo = 1.05; GFX.setStyle(S);
-  if (!s.hold) { s.a += dt * ((s.part ? 0 : .22 * Math.max(0, s.idle)) + s.push); s.push *= Math.exp(-3.2 * dt); s.idle = Math.min(1, s.idle + dt); if (s.part && s.idle > 0) s.a += wrap(s.want - s.a) * (1 - Math.exp(-4 * dt)); }
-  const T = shot(s), k = 1 - Math.exp(-4.5 * dt), mix = (a, b) => a + (b - a) * k, V = s.cam = s.cam ? { eye: s.cam.eye.map((v, i) => mix(v, T.eye[i])), at: s.cam.at.map((v, i) => mix(v, T.at[i])), fov: mix(s.cam.fov, T.fov) } : T;
-  const I = GFX.model(0, 0, 0), P = CARS.props, on = (buf, x, y, z, h, c) => ({ buf, m: GFX.model(x * Math.cos(s.a) - z * Math.sin(s.a), y, x * Math.sin(s.a) + z * Math.cos(s.a), s.a + h, 0, 0, c) }), extra = s.part === 'engine' ? [on(P.engine, CARS.at(s.k).hood, 1.42, 0, 0, .82)] : s.part === 'repair' ? [on(P.tools, .5, .02, 1.95, -.3, .8)] : [];
-  G.view = { eye: V.eye, at: V.at, fov: V.fov, time: 0, ground: [], walls: [], mirror: [], glows: [P.pool], glowItems: [], blobs: [{ buf: P.blob, m: GFX.model(0, -.19, 0, s.a) }], items: [{ buf: P.floor, m: I }, { buf: P.table, m: GFX.model(0, 0, 0, s.a) }, { buf: CARS.buf[CARS.list[s.k].body], m: GFX.model(0, 0, 0, s.a, 0, 0, CARS.SC), tint: rgb[s.paint] }, ...extra], cut: 1 }; GFX.render(G.view);
+  const fixed = s.want != null, k = 1 - Math.exp(-4.5 * dt), mix = (a, b) => a + (b - a) * k, wide = Math.max(1, 2.1 / (innerWidth / innerHeight));
+  if (!s.hold) { s.a += dt * ((fixed ? 0 : .22 * Math.max(0, s.idle)) + s.push); s.push *= Math.exp(-3.2 * dt); s.idle = Math.min(1, s.idle + dt); if (fixed && s.idle > 0) s.a += wrap(s.want - s.a) * (1 - Math.exp(-4 * dt)); }
+  const T = shot(s), F = T.fov * (s.part === 'hub' || s.part === 'rims' ? wide : 1), V = s.cam = s.cam ? { eye: s.cam.eye.map((v, i) => mix(v, T.eye[i])), at: s.cam.at.map((v, i) => mix(v, T.at[i])), fov: mix(s.cam.fov, F) } : { ...T, fov: F }, hubbed = s.part === 'hub';
+  s.lo = mix(s.lo || 0, hubbed ? 1 : 0); s.x = mix(s.x || 0, hubbed ? .7 : 0);
+  const M = GFX.model, P = CARS.props, items = [{ buf: P.floor, m: M(0, 0, 0) }], glowItems = [], blobs = [], one = [1, 1, 1], on = (buf, x, y, z, h, c) => items.push({ buf, m: M(s.x + x * Math.cos(s.a) - z * Math.sin(s.a), y, x * Math.sin(s.a) + z * Math.cos(s.a), s.a + h, 0, 0, c), tint: one });
+  const b = CARS.list[s.k].body, m = M(s.x, -.21 * s.lo, 0, s.a, 0, 0, CARS.SC); items.push({ buf: P.table, m: M(s.x, -.4 * s.lo, 0, s.a) }, { buf: CARS.buf[b], m, tint: rgb[s.paint] }, { buf: CARS.rims(b, s.rim), m, tint: one }); blobs.push({ buf: P.blob, m: M(s.x, -.19, 0, s.a) }); glowItems.push({ buf: P.pool, m: M(s.x, -.4 * s.lo, 0) }); // lo: on the first screen the turntable is down in the floor
+  if (s.part === 'engine') on(P.engine, CARS.at(s.k).hood, 1.42, 0, 0, .82); if (s.part === 'repair') on(P.tools, .5, .02, 1.95, -.3, .8);
+  G.view = { eye: V.eye, at: V.at, fov: V.fov, time: 0, ground: [], walls: [], mirror: [], glows: [], glowItems, blobs, items, cut: 1 }; GFX.render(G.view);
 }
 function draw(dt) {
   if (G.flat) return; // a full page map covers the world
   if (G.show) return drawTable(dt);
-  const v = view(dt), items = [], gl = [], blobs = [], cx = v.at[0], cz = v.at[2], C = (c0, sh) => { const live = !c0.wreck && ahead > 0, c = live ? { x: c0.x + (c0.vx || 0) * ahead, z: c0.z + (c0.vz || 0) * ahead, y: c0.y, h: c0.h + (c0.w || 0) * ahead, pitch: c0.pitch, roll: c0.roll, lean: c0.lean, s: c0.s, paint: c0.paint, wreck: c0.wreck } : c0; const m = GFX.model(c.x, c.y + (c.roll ? 1.0 * (1 - Math.cos(c.roll)) : 0) + .01, c.z, c.h, c.pitch, c.roll + c.lean, CARS.SC); const lod = c0 !== G.p && Math.hypot(c.x - cx, c.z - cz) > 30 ? '-lo' : ''; if (c.y < 2.5) blobs.push({ buf: CARS.props.blob, m: GFX.model(c.x, c.y, c.z, c.h) }); items.push({ mirror: Math.abs(c.x - cx) + Math.abs(c.z - cz) < 60, lo: CARS.buf[c.s.body + '-lo'], buf: CARS.buf[c.s.body + lod], m, tint: rgb[c.paint] }); if (!c.wreck && !c.roll) gl.push({ buf: CARS.props.cone, m: GFX.model(c.x, 0, c.z, c.h) }); };
+  const v = view(dt), items = [], gl = [], blobs = [], cx = v.at[0], cz = v.at[2], C = (c0, sh) => { const live = !c0.wreck && ahead > 0, c = live ? { x: c0.x + (c0.vx || 0) * ahead, z: c0.z + (c0.vz || 0) * ahead, y: c0.y, h: c0.h + (c0.w || 0) * ahead, pitch: c0.pitch, roll: c0.roll, lean: c0.lean, s: c0.s, paint: c0.paint, wreck: c0.wreck } : c0; const m = GFX.model(c.x, c.y + (c.roll ? 1.0 * (1 - Math.cos(c.roll)) : 0) + .01, c.z, c.h, c.pitch, c.roll + c.lean, CARS.SC); const lod = c0 !== G.p && Math.hypot(c.x - cx, c.z - cz) > 30 ? '-lo' : ''; if (c.y < 2.5) blobs.push({ buf: CARS.props.blob, m: GFX.model(c.x, c.y, c.z, c.h) }); items.push({ mirror: Math.abs(c.x - cx) + Math.abs(c.z - cz) < 60, lo: CARS.buf[c.s.body + '-lo'], buf: CARS.buf[c.s.body + lod], m, tint: rgb[c.paint] }); if (c0.own) items.push({ buf: CARS.rims(c.s.body, c0.own.rim), m, tint: [1, 1, 1] }); if (!c.wreck && !c.roll) gl.push({ buf: CARS.props.cone, m: GFX.model(c.x, 0, c.z, c.h) }); };
   const near = (o, r) => Math.abs(o.x - cx) < r && Math.abs(o.z - cz) < r, far = G.mode === 'title' ? 180 : 95;
   for (const k of W.knockNear(cx, cz, 100)) if (!(k.t !== 'lamp' && G.mode === 'title') && near(k, k.t === 'lamp' ? 75 : 55)) items.push({ buf: CARS.props[k.t], m: GFX.model(k.x, k.y || 0, k.z, k.h, k.down ? k.r : 0) });
   showroom = showroom || W.display.map((d, i) => Object.assign(mkCar(['kestrel', 'dorado', 'sable', 'vanta'][i], [2, 1, 0, 5][i], d.x, d.z, d.h), { wreck: 1 })); showroom.forEach(c => near(c, 90) && C(c));

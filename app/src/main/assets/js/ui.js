@@ -14,7 +14,7 @@ const UI = (() => {
   const side = (top, title, sub, body, acts) => `<div class="side">${top}<h2>${esc(title)}</h2>${sub ? `<p id="sub">${sub}</p>` : ''}${body}<div class="acts">${acts}</div></div>`;
   const btn = (id, t, alt, dis) => `<button class="btn ${alt ? 'alt' : ''}" id="${id}" ${dis ? 'disabled' : ''}>${t}</button>`;
   const purse = () => `<div class="purse">${money(G.S.money)}</div>`, found = () => Math.round(G.S.edges.length / W.edges.length * 100) + '%';
-  let desk = false; // true while the car system is used on the computer at home
+  let hubSel = 0, desk = false; // true while the car system is used on the computer at home
   const go = () => api.fade(() => { close(); driveOut(); }); // out of the garage at home
   const leave = () => desk ? api.home() : close();
   const close = () => { desk = false; $('panel').hidden = true; $('panel').innerHTML = ''; back = null; redraw = null; G.show = null; G.flat = false; if (G.mode === 'menu') { G.mode = G.race ? 'race' : 'drive'; api.hud(true); } };
@@ -81,6 +81,7 @@ const UI = (() => {
     const e = c && c.eng || 0, t = c && c.tyre || 0, V = CARS.list.vanta, kmh = n => Math.round(C.top * 4 * (1 + .05 * n)) + ' km/h', bar = (name, v, max, up, add, txt = '') => `<div><p><b>${name}</b><span>${txt}</span></p><i><u style="width:${v / max * 100}%"></u><s style="width:${v * up / max * 100}%"></s>${add ? `<em style="width:${v * add / max * 100}%"></em>` : ''}</i></div>`;
     return bar('Top speed', C.top, V.top * 1.15, .05 * e, next.eng ? .05 : 0, next.eng ? `<mark>${kmh(e + 1)}</mark>` : kmh(e)) + bar('Acceleration', C.acc, V.acc * 1.36, .12 * e, next.eng ? .12 : 0) + bar('Handling', C.grip, V.grip * 1.3, .1 * t, next.tyre ? .1 : 0) + (c ? bar('Condition', c.cond, 100, 0, next.cond ? 100 / c.cond - 1 : 0, next.cond ? '<mark>100%</mark>' : Math.round(c.cond) + '%') : '');
   }
+  const SALE = [['kestrel', 2], ['dorado', 1], ['sable', 0], ['vanta', 5]]; // cars for sale and their paint
   function turnable() {
     // drag to turn the platform; it keeps rolling a little when let go, then goes back to turning by itself
     let id = null, x0 = 0, t0 = 0, v = 0; const p = $('panel'), T = G.show; p.onpointerdown = q => { if (G.show !== T || id !== null || q.target.closest('button')) return; id = q.pointerId; x0 = q.clientX; t0 = q.timeStamp; v = 0; T.hold = 1; T.push = T.idle = 0; try { p.setPointerCapture(id); } catch (_) {} };
@@ -120,22 +121,38 @@ const UI = (() => {
     },
     result(t, rows, cb) { open(purse() + side('<small>Newhall</small>', t, '', `<div class="list">${rows.map(([a, b]) => `<div class="kv"><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join('')}</div>`, btn('ok', 'Keep driving')), '', () => { close(); cb && cb(); }); on('ok', () => back()); },
     help() { setTimeout(() => api.toast('Steer left, pedals right', 'Let go of the wheel and the car lines up with the road'), 3600); setTimeout(() => G.mode === 'drive' && api.toast('The city is yours', 'Tap the small map to find races, the garage and your home'), 8600); },
-    garage(tab = 'shop', sel = 0, dir = 0) {
-      const S = G.S, c = S.cars[S.cur], C = CARS.list[c.k], was = G.show && G.show.table ? G.show : null, shop = tab === 'shop'; park(); const leave = () => { G.p.cond = c.cond; api.fade(() => { close(); driveOut(W.loc.shop); }); }, re = () => { const p = G.p; G.p = ownCar(p.x, p.z, p.h); G.save(); SND.fx('cash'); };
-      const page = (name, info, stats, act, n, k, paint, more) => {
-        open(`${backBtn}<div id="tabs" role="group" aria-label="Garage">${[['shop', 'Workshop'], ['cars', 'Cars']].map(([k, n]) => `<button data-t="${k}" aria-pressed="${k === tab}">${n}</button>`).join('')}</div>${purse()}<div id="who">${name}</div>${info ? `<div id="info">${info}</div>` : ''}${arrows(shop ? 'part' : 'car')}<div id="stats">${stats}${act}</div>`, 'pickcar' + (shop ? ' shop' : ''), leave);
-        G.show = { table: 1, k, paint, a: was ? was.a : .62, push: dir * 5, idle: 1, hold: 0, ...more }; turnable(); const step = d => { SND.fx('tap'); api.garage(tab, (sel + d + n) % n, d); }; on('prev', () => step(-1)); on('next', () => step(1)); on('bk', () => back());
+    // City Motors. hub: two big words, workshop or cars; perf and look: the two sides of the workshop; cars: cars for sale
+    garage(tab = 'hub', sel = 0, dir = 0) {
+      const S = G.S, c = S.cars[S.cur], C = CARS.list[c.k], was = G.show && G.show.table ? G.show : null; park(); if (tab !== 'hub') hubSel = tab === 'cars' ? 1 : 0; const leave = () => { G.p.cond = c.cond; api.fade(() => { close(); driveOut(W.loc.shop); }); }, hub = () => { SND.fx('tap'); api.garage('hub'); }, re = () => { const p = G.p; G.p = ownCar(p.x, p.z, p.h); G.save(); SND.fx('cash'); };
+      const own = k => S.cars.some(o => o.k === k), forSale = SALE.findIndex(([k]) => !own(k)), next1 = forSale < 0 ? SALE.length - 1 : forSale, sale = i => ({ k: SALE[i][0], paint: SALE[i][1], rim: 0 }), mine = { k: c.k, paint: c.paint, rim: c.rim || 0 };
+      // the car keeps its place and angle from page to page, so that it glides
+      const show = more => { G.show = { table: 1, ...(tab === 'cars' ? sale(sel) : mine), a: was ? was.a : .72, x: was ? was.x : tab === 'hub' ? .7 : 0, lo: was ? was.lo : tab === 'hub' ? 1 : 0, push: dir * 5, idle: 1, hold: 0, cam: was ? was.cam : null, ...more }; };
+      if (tab === 'hub') { // two big words; the bar marks the one you used last
+        const word = (id, t, d, i) => `<button id="${id}"${i === hubSel ? ' class="on"' : ''}><b>${t}</b><span>${d}</span></button>`;
+        open(`${backBtn}<h2 id="ttl">City Motors</h2>${purse()}<div id="words">${word('toShop', 'Workshop', 'Performance and appearance', 0)}${word('toCars', 'Cars', 'Buy your next car', 1)}</div>`, 'pickcar hub', () => { hubSel = 0; leave(); }); show({ part: 'hub', want: .72, push: 0 });
+        on('bk', () => back()); on('toShop', () => api.garage('perf')); on('toCars', () => api.garage('cars', next1)); return;
+      }
+      const page = (name, info, foot, n, more) => {
+        open(`${backBtn}${tab === 'cars' ? '<h2 id="ttl">Cars</h2>' : `<div id="tabs" role="group" aria-label="Workshop">${[['perf', 'Performance'], ['look', 'Appearance']].map(([k, n]) => `<button data-t="${k}" aria-pressed="${k === tab}">${n}</button>`).join('')}</div>`}${purse()}<div id="who">${name}</div>${info ? `<div id="info">${info}</div>` : ''}${arrows(tab === 'cars' ? 'car' : 'part')}${foot}`, 'pickcar' + (tab === 'cars' ? '' : ' shop'), hub);
+        show(more); turnable(); const step = d => { SND.fx('tap'); api.garage(tab, (sel + d + n) % n, d); }; on('prev', () => step(-1)); on('next', () => step(1)); on('bk', () => back());
         document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { SND.fx('tap'); if (b.dataset.t !== tab) api.garage(b.dataset.t); });
       };
-      if (shop) {
+      if (tab === 'perf') {
         const e = c.eng || 0, t = c.tyre || 0, fix = Math.round((100 - c.cond) * 5), lvl = n => `Level ${n} of 3<span aria-hidden="true">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : i === n + 1 ? 'nx' : ''}"></i>`).join('')}</span>`;
         const [name, part, want, info, cost, buy, verb, done, next] = [['Repair', 'repair', .5, '', fix, () => c.cond = 100, 'Repair', 'Nothing to repair', { cond: 1 }], ['Engine', 'engine', .8, lvl(e), e < 3 ? 500 * (e + 1) : 0, () => c.eng = e + 1, 'Upgrade', 'Fully upgraded', { eng: 1 }], ['Tyres', 'tyre', .38, lvl(t), t < 3 ? 400 * (t + 1) : 0, () => c.tyre = t + 1, 'Upgrade', 'Fully upgraded', { tyre: 1 }]][sel];
-        page(name, info, bars(C, c, cost ? next : {}), btn('go', cost ? verb + ', ' + money(cost) : done, 0, !cost || S.money < cost), 3, c.k, c.paint, { part, want, push: 0, cam: was ? was.cam : { ...SHOT.car } });
-        on('go', () => { if (!cost || S.money < cost) return; S.money -= cost; buy(); re(); api.garage('shop', sel); });
+        page(name, info, `<div id="stats">${bars(C, c, cost ? next : {})}${btn('go', cost ? verb + ', ' + money(cost) : done, 0, !cost || S.money < cost)}</div>`, 3, { part, want, push: 0 });
+        on('go', () => { if (!cost || S.money < cost) return; S.money -= cost; buy(); re(); api.garage(tab, sel); });
+      } else if (tab === 'look') {
+        // the car shows what you tap right away; you pay when you press the button
+        const rims = sel === 1, key = rims ? 'rim' : 'paint', R = CARS.RIMS, cost = i => rims ? R[i].price : 300; let at = mine[key];
+        page(rims ? 'Rims' : 'Respray', ' ', (rims ? `<div id="rims" role="group" aria-label="Rims">${R.map((r, i) => `<button data-i="${i}" aria-label="${r.name}" style="background-position:${i * 25}% 0"></button>`).join('')}</div>` : `<div id="paints" role="group" aria-label="Colour">${CARS.PAINT.map(([n, h], i) => `<button data-i="${i}" aria-label="${n}" style="color:${h}"></button>`).join('')}</div>`) + btn('go', ''), 2, { part: rims ? 'rims' : 'colour', want: rims ? .6 : null, push: 0 });
+        const pick = i => { at = i; G.show[key] = i; const cur = i === mine[key], g = $('go'); document.querySelectorAll('[data-i]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === i)); $('info').textContent = rims ? R[i].name : CARS.PAINT[i][0]; g.textContent = cur ? (rims ? 'Fitted' : 'Your colour') : (rims ? 'Fit rims, ' : 'Respray, ') + money(cost(i)); g.disabled = cur || S.money < cost(i); };
+        document.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { SND.fx('tap'); pick(+b.dataset.i); }); pick(at);
+        on('go', () => { if (at === mine[key] || S.money < cost(at)) return; S.money -= cost(at); c[key] = at; re(); api.garage(tab, sel); });
       } else {
-        const K = ['kestrel', 'dorado', 'sable', 'vanta'], own = k => S.cars.some(o => o.k === k), full = S.cars.length >= S.cap, tr = full ? Math.round(C.price * .6) : 0, k = K[sel], q = CARS.list[k], pr = q.price - tr, paint = { kestrel: 2, dorado: 1, sable: 0, vanta: 5 }[k];
-        page(q.name, tr && !own(k) ? 'Your ' + C.name + ' is part of the payment' : '', bars(q), btn('go', own(k) ? 'Owned' : 'Buy, ' + money(pr), 0, own(k) || S.money < pr), 4, k, paint, { cam: was ? was.cam : null });
-        on('go', () => { if (S.money < pr || own(k)) return; S.money -= pr; const n = { k, paint, cond: 100 }; if (full) S.cars[S.cur] = n; else { S.cars.push(n); S.cur = S.cars.length - 1; } re(); api.garage('cars', sel); });
+        const full = S.cars.length >= S.cap, tr = full ? Math.round(C.price * .6) : 0, { k, paint } = sale(sel), q = CARS.list[k], pr = q.price - tr;
+        page(q.name, tr && !own(k) ? 'Your ' + C.name + ' is part of the payment' : '', `<div id="stats">${bars(q)}${btn('go', own(k) ? 'Owned' : 'Buy, ' + money(pr), 0, own(k) || S.money < pr)}</div>`, SALE.length, {});
+        on('go', () => { if (S.money < pr || own(k)) return; S.money -= pr; const n = { k, paint, cond: 100 }; if (full) S.cars[S.cur] = n; else { S.cars.push(n); S.cur = S.cars.length - 1; } re(); api.garage(tab, sel); });
       }
     },
     // The apartment: couch to sleep, computer for the cars, door to the street. The picture follows the time and the weather
@@ -149,7 +166,7 @@ const UI = (() => {
     cars(sel = G.S.cur, dir = 0, a = .62) {
       const S = G.S, n = S.cars.length, c = S.cars[sel], C = CARS.list[c.k], step = d => { SND.fx('tap'); api.cars((sel + d + n) % n, d, G.show.a); };
       open(`${backBtn}<h2 id="ttl">Garage car select</h2>${purse()}<div id="who">${C.name}</div>${n > 1 ? arrows('car') : ''}<div id="stats">${bars(C, c)}${btn('go', 'Drive')}</div>`, 'pickcar', () => api.home());
-      G.show = { table: 1, k: c.k, paint: c.paint, a, push: dir * 5, idle: 1, hold: 0 }; turnable(); on('prev', () => step(-1)); on('next', () => step(1)); on('bk', () => back());
+      G.show = { table: 1, k: c.k, paint: c.paint, rim: c.rim || 0, a, push: dir * 5, idle: 1, hold: 0 }; turnable(); on('prev', () => step(-1)); on('next', () => step(1)); on('bk', () => back());
       on('go', () => { S.cur = sel; const p = G.p; G.p = ownCar(p.x, p.z, p.h); G.save(); go(); });
     },
     race(id) {
