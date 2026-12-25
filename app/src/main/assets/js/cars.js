@@ -54,6 +54,16 @@ const CARS = (() => {
     const rim = (m, r, y0, y1, c, mt = 0) => { for (let i = 0; i < 96; i++) { const q = (k, y) => [r * Math.cos(k * .06545), y, r * Math.sin(k * .06545)], N = k => [Math.cos(k * .06545), 0, Math.sin(k * .06545)]; for (const [k, y] of [[i, y0], [i + 1, y1], [i + 1, y0], [i, y0], [i, y1], [i + 1, y1]]) m.vx(q(k, y), N(k), c, mt); } };
     props.floor = mk(m => { m.flat(-30, 30, -30, 20, -.22, 0x1a1b1f, 0); for (let x = -24; x <= 24; x += 4) m.quad([x - .02, -.215, 14], [x + .02, -.215, 14], [x + .02, -.215, -30], [x - .02, -.215, -30], 0x26272c, 0); });
     props.pool = mk(m => { m.glow(0, -.2, .2, 7.6, 6.4, [1, .62, .4], .16); m.glow(0, .03, 0, 3.6, 3.6, [1, .95, .88], .16); });
+    // in the workshop: an engine on a chain hoist and a toolbox with a spanner
+    props.engine = mk(m => {
+      const S = 0x5a5f66, D = 0x222428, B = 0x121316, disc = (y, z, r) => { for (let i = 0; i < 16; i++) { const q = (k, x) => [x, y + Math.sin(k * .3927) * r, z + Math.cos(k * .3927) * r]; for (const p of [[.72, y, z], q(i, .72), q(i + 1, .72)]) m.vx(p, [1, 0, 0], 0x55595f, 0); for (const p of [q(i, .62), q(i, .72), q(i + 1, .72), q(i, .62), q(i + 1, .72), q(i + 1, .62)]) m.vx(p, [0, Math.sin(i * .3927), Math.cos(i * .3927)], B, 0); } };
+      m.fr(-.62, .62, -.3, .3, 0, -.62, .62, -.34, .34, .5, S); m.box(0, -.16, 0, 1.1, .18, .46, D);
+      for (const s of [1, -1]) { m.fr(-.6, .6, s > 0 ? .02 : -.42, s > 0 ? .42 : -.02, .46, -.6, .6, s > 0 ? .2 : -.62, s > 0 ? .62 : -.2, .82, S); m.fr(-.58, .58, s > 0 ? .2 : -.64, s > 0 ? .64 : -.2, .82, -.56, .56, s > 0 ? .26 : -.62, s > 0 ? .62 : -.26, .95, 0x8a0f0a); for (let i = 0; i < 4; i++) { m.box(-.45 + i * .3, .38, s * .6, .12, .12, .34, 0x5c4022); m.box(-.45 + i * .3, .95, s * .44, .06, .06, .06, B); } m.box(0, .28, s * .8, 1.2, .13, .13, 0x5c4022); }
+      m.box(0, .72, 0, .8, .18, .34, D); m.box(0, .9, 0, .5, .1, .42, B); rim(m, .28, 1, 1.16, 0x8a9096); ring(m, 0, .28, 0, 6.2832, 1.16, 0x9aa0a6); disc(.18, 0, .2); disc(.55, .22, .13); disc(.55, -.22, .13);
+      for (const x of [-.5, .5]) for (let i = 0; i < 9; i++) m.box(x * (1 - i / 8), .95 + i * .11, 0, .07, .1, .05, 0x3a3d42); for (let y = 1.95; y < 7; y += .16) m.box(0, y, 0, (y * 6.25 | 0) & 1 ? .09 : .04, .15, (y * 6.25 | 0) & 1 ? .04 : .09, 0x4a4e54); m.box(0, 1.8, 0, .16, .2, .1, 0xc08a1a);
+    });
+    props.tools = mk(m => { m.box(0, 0, 0, 1.15, .42, .55, 0x8a0f0a); m.box(0, .42, 0, 1.2, .06, .6, 0x5c0a07); m.box(0, .48, 0, .6, .12, .05, 0x2a2c30); m.box(0, .58, 0, .62, .05, .08, 0x2a2c30); for (const x of [-.35, .35]) m.box(x, .26, .29, .16, .12, .04, 0x8a9096); m.box(-.2, 0, .55, .9, .05, .1, 0x7d8389); m.box(.3, 0, .55, .2, .06, .22, 0x7d8389); m.box(-.68, 0, .55, .18, .06, .2, 0x7d8389); });
+    CARS.at = k => { const b = CARS.list[k].body, [L, W2, , cab] = DEF[b]; return { wx: (L / 2 - (b === 'super' ? .92 : .88)) * SC, wz: W2 / 2 * SC * .95, hood: (cab[3] + L / 2) / 2 * SC, half: L / 2 * SC }; }; // where wheels and bonnet are
     props.pillar = mk(m => m.box(0, 0, 0, .7, 7, .7, 0xffffff, 2));
     // what carries the accent colour: the marker arrow, the turntable and the race gates
     CARS.accent = (hex, HOT) => {

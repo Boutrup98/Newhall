@@ -6,15 +6,13 @@ const UI = (() => {
   const THEMES = { orange: '#ff6a2b', yellow: '#ffc21a', green: '#3ecf6e', blue: '#4aa3ff', violet: '#a98bff', pink: '#ff6fa8' };
   let OR = THEMES.orange;
   let ctxF = null, tT, keys = {}, ptr = { s: 0, gas: 0, brake: 0, hand: 0 }, base, back = null, unit = 10, redraw = null, fadeG = null;
-  const measure = () => { unit = parseFloat(getComputedStyle(document.documentElement).fontSize); if (redraw && !$('panel').hidden) redraw(); if (G.show) G.show.n = 3; };
+  const measure = () => { unit = parseFloat(getComputedStyle(document.documentElement).fontSize); if (redraw && !$('panel').hidden) redraw(); };
   const panel = (html, cls = '') => { const p = $('panel'); G.show = null; G.flat = cls === 'map' || cls.startsWith('dash'); redraw = null; p.className = cls; p.innerHTML = html; p.hidden = false; api.hud(false); Object.assign(ptr, { s: 0, gas: 0, brake: 0, hand: 0 }); return p; };
   const open = (html, cls, onBack) => { G.mode = 'menu'; back = onBack || close; return panel(html, cls); };
   const sheet = (html, onBack) => open(`<div class="sheet">${html}</div>`, '', onBack);
   // the left column used by every menu
   const side = (top, title, sub, body, acts) => `<div class="side">${top}<h2>${esc(title)}</h2>${sub ? `<p id="sub">${sub}</p>` : ''}${body}<div class="acts">${acts}</div></div>`;
   const btn = (id, t, alt, dis) => `<button class="btn ${alt ? 'alt' : ''}" id="${id}" ${dis ? 'disabled' : ''}>${t}</button>`;
-  const ln = (a, b, on, i) => `<button class="ln ${on ? 'on' : ''}" data-i="${i}"><span>${a}</span><span>${b}</span></button>`;
-  const lines = f => document.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { SND.start(); SND.fx('tap'); f(+b.dataset.i); });
   const purse = () => `<div class="purse">${money(G.S.money)}</div>`, found = () => Math.round(G.S.edges.length / W.edges.length * 100) + '%';
   let desk = false; // true while the car system is used on the computer at home
   const go = () => api.fade(() => { close(); driveOut(); }); // out of the garage at home
@@ -67,7 +65,7 @@ const UI = (() => {
   const ray = [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4, c = Math.cos(a), s = Math.sin(a), n = v => v.toFixed(1); return `M${n(12 + c * 7.6)} ${n(12 + s * 7.6)}L${n(12 + c * 10)} ${n(12 + s * 10)}`; }).join(''), CLOUD = 'M7 15a4.5 4.5 0 0 1 .4-9 5.5 5.5 0 0 1 10.5 1.6A3.8 3.8 0 0 1 17.5 15z';
   const sky = n => { const k = n.toLowerCase(), g = /rain/.test(k) ? `<path d="${CLOUD}"/><path class="l" d="M8 18l-1 3M12.5 18l-1 3M17 18l-1 3"/>` : /cloud|overcast/.test(k) ? `<path d="${CLOUD}" transform="translate(0 2)"/>` : /clear/.test(k) ? '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>' : `<circle cx="12" cy="12" r="4.6"/><path class="l" d="${ray}"/>`; return `<svg viewBox="0 0 24 24" aria-hidden="true">${g}</svg>${esc(n)}`; };
   const signal = () => { const d = Math.hypot(G.p.x - 2000, G.p.z - 1350), n = d < 700 ? 4 : d < 1050 ? 3 : d < 1450 ? 2 : 1; return `<svg class="sig" viewBox="0 0 22 16" role="img" aria-label="Signal ${n} of 4">${[0, 1, 2, 3].map(i => `<rect x="${i * 6}" y="${(11 - i * 3.6).toFixed(1)}" width="4" height="${(5 + i * 3.6).toFixed(1)}" rx="1"${i < n ? '' : ' opacity=".28"'}/>`).join('')}</svg>`; };
-  const status = () => `${AUTO.avg ? Math.round(1 / AUTO.avg) + ' frames per second, g' : 'G'}raphics ${['low', 'medium', 'high'][GFX.getTier()]} ${Math.round(GFX.getQuality() * 100)}%, version 0.16`;
+  const status = () => `${AUTO.avg ? Math.round(1 / AUTO.avg) + ' frames per second, g' : 'G'}raphics ${['low', 'medium', 'high'][GFX.getTier()]} ${Math.round(GFX.getQuality() * 100)}%, version 0.17`;
   const GEAR = '<circle class="l" cx="12" cy="12" r="5"/><path class="l" d="' + [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = (i + .5) * Math.PI / 4, c = Math.cos(a), s = Math.sin(a), n = v => v.toFixed(1); return `M${n(12 + c * 5.4)} ${n(12 + s * 5.4)}L${n(12 + c * 9)} ${n(12 + s * 9)}`; }).join('') + '"/>';
   const topBar = (shut, app, gps = 1) => `${app ? '<button class="round" id="bk" aria-label="Back to the car screen"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M15 9H3M8 4L3 9l5 5"/></svg></button>' : ''}<div id="tb"><div><b>${DAY.text(G.S.time)}</b><span>${sky(WX.name(G.S.time))}</span></div>${gps ? `<span>GPS${signal()}</span>` : ''}</div>${shut ? `<button class="round" id="x" aria-label="${shut}"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3l12 12M15 3L3 15"/></svg></button>` : ''}`;
   function plan(c, fit, route) { // the box fit = [x0, z0, x1, z1] fills the free area beside the menu
@@ -76,11 +74,17 @@ const UI = (() => {
   }
   // Outlines of the door, the couch and the desk in the picture of the apartment (from tools/apartment.js)
   const OUTLINE = 'M235 218L233 220L261 656L267 659L438 613L440 611L421 222L416 219zM590 489L592 577L596 581L611 584L612 598L618 602L629 603L638 600L641 597L642 589L650 589L949 634L959 637L959 653L962 656L978 658L989 652L990 641L1001 642L1030 628L1043 627L1049 624L1053 617L1079 605L1083 601L1083 508L1074 495L1061 489L1061 460L1053 449L1044 445L719 419L686 426L681 431L677 443L676 462L598 478zM1159 517L1158 533L1172 537L1169 680L1171 682L1188 684L1239 648L1242 544L1260 546L1260 567L1249 575L1249 584L1259 590L1263 603L1263 618L1256 626L1257 642L1266 650L1305 656L1308 664L1327 668L1326 698L1323 702L1267 701L1253 711L1252 728L1257 731L1273 732L1279 726L1280 721L1299 722L1287 730L1281 740L1280 758L1282 760L1302 762L1308 756L1308 746L1337 728L1344 728L1377 751L1377 764L1379 766L1396 770L1404 763L1405 745L1401 740L1418 742L1426 736L1426 719L1413 710L1355 703L1358 664L1384 667L1392 664L1411 646L1425 646L1432 641L1433 602L1447 588L1448 581L1443 575L1437 573L1423 574L1402 592L1400 601L1402 561L1495 570L1496 591L1491 685L1502 689L1638 708L1636 753L1652 758L1659 757L1662 754L1677 707L1684 590L1700 553L1701 535L1696 532L1649 528L1648 510L1644 507L1644 499L1639 496L1577 492L1566 501L1566 506L1560 512L1559 520L1414 506L1415 500L1498 506L1504 502L1509 388L1507 386L1335 376L1316 377L1313 380L1310 488L1320 492L1389 497L1389 504L1266 494L1263 481L1239 478L1229 482L1226 490L1207 495z';
-  // Garage and home: the real car on the right, with notes pointing at its parts --------------
-  const PARTS = { wing: [-1.9, .95, .55], hood: [1.45, .72, .3], wheel: [1.42, .34, .98], roof: [-.35, 1.18, .2] };
-  function calls(L) { return `<svg id="lines" aria-hidden="true"></svg>${L.map(([part, t, d], i) => `<div class="call" id="call${i}" data-part="${part}"><b>${t}</b><span>${d}</span></div>`).join('')}`; }
-  function bay({ tab, tabs, title, sub, rows, sel, pick, car, notes, acts, extra = '', leave }) {
-    open(purse() + calls(notes) + side(tabs || '<small>' + tab + '</small>', title, sub, `<div class="list">${rows.map((r, i) => ln(r[0], r[1], i === sel, i)).join('')}</div>`, acts) + extra, 'car', leave); G.show = { k: car.k, paint: car.paint, n: 3 }; lines(pick);
+  // Shared by the car select and the workshop: a car on the turntable with its numbers along the bottom
+  const backBtn = '<button class="round" id="bk" aria-label="Back"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M15 9H3M8 4L3 9l5 5"/></svg></button>', arrows = what => [['prev', 'Previous '], ['next', 'Next ']].map(([id, l]) => `<button class="arr" id="${id}" aria-label="${l + what}"><svg viewBox="0 0 34 28" aria-hidden="true"><path d="M3 3l9 11-9 11"/><path d="M13 3l9 11-9 11" opacity=".6"/><path d="M23 3l9 11-9 11" opacity=".3"/></svg></button>`).join('');
+  // white: the car as sold, accent colour: what its upgrades add, striped: what the next one would add. Full length: the quickest car with everything
+  function bars(C, c, next = {}) {
+    const e = c && c.eng || 0, t = c && c.tyre || 0, V = CARS.list.vanta, kmh = n => Math.round(C.top * 4 * (1 + .05 * n)) + ' km/h', bar = (name, v, max, up, add, txt = '') => `<div><p><b>${name}</b><span>${txt}</span></p><i><u style="width:${v / max * 100}%"></u><s style="width:${v * up / max * 100}%"></s>${add ? `<em style="width:${v * add / max * 100}%"></em>` : ''}</i></div>`;
+    return bar('Top speed', C.top, V.top * 1.15, .05 * e, next.eng ? .05 : 0, next.eng ? `<mark>${kmh(e + 1)}</mark>` : kmh(e)) + bar('Acceleration', C.acc, V.acc * 1.36, .12 * e, next.eng ? .12 : 0) + bar('Handling', C.grip, V.grip * 1.3, .1 * t, next.tyre ? .1 : 0) + (c ? bar('Condition', c.cond, 100, 0, next.cond ? 100 / c.cond - 1 : 0, next.cond ? '<mark>100%</mark>' : Math.round(c.cond) + '%') : '');
+  }
+  function turnable() {
+    // drag to turn the platform; it keeps rolling a little when let go, then goes back to turning by itself
+    let id = null, x0 = 0, t0 = 0, v = 0; const p = $('panel'), T = G.show; p.onpointerdown = q => { if (G.show !== T || id !== null || q.target.closest('button')) return; id = q.pointerId; x0 = q.clientX; t0 = q.timeStamp; v = 0; T.hold = 1; T.push = T.idle = 0; try { p.setPointerCapture(id); } catch (_) {} };
+    p.onpointermove = q => { if (q.pointerId !== id) return; const d = (x0 - q.clientX) / (unit * 25), dt = Math.max(1, q.timeStamp - t0) / 1000; x0 = q.clientX; t0 = q.timeStamp; T.a += d; v = v * .5 + clamp(d / dt, -9, 9) * .5; }; p.onpointerup = p.onpointercancel = p.onlostpointercapture = q => { if (q.pointerId !== id) return; id = null; T.hold = 0; T.push = q.timeStamp - t0 > 90 ? 0 : v; T.idle = -2; };
   }
 
   const api = {
@@ -106,15 +110,6 @@ const UI = (() => {
       put('taskT', a); put('taskS', b); if (was.bars !== sig) $('bars').innerHTML = was.bars = sig; $('task').classList.toggle('off', !a);
       const x = context(); $('ctx').hidden = !x; $('street').hidden = !!R; if (x) { put('ctx', x.t); ctxF = x.f; }
     },
-    // called every frame: the notes around the car in the garage
-    frame(vp) {
-      if (!G.show || !(G.show.n-- > 0) || !$('lines')) return; let h = ''; const top = unit * (innerWidth < innerHeight ? 7 : 1);
-      document.querySelectorAll('.call').forEach(c => { // each note hangs from its own part of the car
-        const k = c.dataset.part, [x, y, z] = PARTS[k], a = .22, m = CARS.SC, r = GFX.project(vp, (x * Math.cos(a) - z * Math.sin(a)) * m, y * m, (x * Math.sin(a) + z * Math.cos(a)) * m); if (!r) return; const w = c.offsetWidth, A = area(), roof = k === 'roof';
-        const bx = roof ? Math.max(A.x + unit, r[0] - unit * 4 - w) : clamp(r[0] + unit * (k === 'wheel' ? 6 : 2.4), 0, innerWidth - w - unit * 2.4), by = k === 'wheel' ? Math.max(r[1] + unit * 5, A.y + A.h - unit * 7.5) : k === 'hood' ? top + unit * 7 : top + unit * 5, ex = roof ? bx + w : bx, ey = by + unit * 1.3, mx = ex + unit * (roof ? 2.4 : -2.4);
-        c.style.cssText = `left:${bx}px;top:${by}px;visibility:visible`; h += `<path d="M${r[0]} ${r[1]}L${mx} ${ey}H${ex}"/><circle cx="${r[0]}" cy="${r[1]}" r="${unit * .6}"/>`;
-      }); $('lines').innerHTML = h;
-    },
     street(n) { $('street').textContent = n; },
     toast(a, b = '') { const t = $('toast'); t.children[0].textContent = a; t.children[1].textContent = b; t.classList.add('on'); clearTimeout(tT); tT = setTimeout(() => t.classList.remove('on'), 3200); },
     count(n) { const c = $('count'); c.textContent = n; if (n === 'Go') setTimeout(() => c.textContent === 'Go' && (c.textContent = ''), 900); },
@@ -125,19 +120,23 @@ const UI = (() => {
     },
     result(t, rows, cb) { open(purse() + side('<small>Newhall</small>', t, '', `<div class="list">${rows.map(([a, b]) => `<div class="kv"><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join('')}</div>`, btn('ok', 'Keep driving')), '', () => { close(); cb && cb(); }); on('ok', () => back()); },
     help() { setTimeout(() => api.toast('Steer left, pedals right', 'Let go of the wheel and the car lines up with the road'), 3600); setTimeout(() => G.mode === 'drive' && api.toast('The city is yours', 'Tap the small map to find races, the garage and your home'), 8600); },
-    garage(tab = 'shop', sel = 0) {
-      const S = G.S, c = S.cars[S.cur], C = CARS.list[c.k]; park(); const kmh = q => Math.round(q.top * 4 * (q === C ? 1 + .05 * (c.eng || 0) : 1)) + ' km/h', leave = () => { G.p.cond = c.cond; api.fade(() => { close(); driveOut(W.loc.shop); }); };
-      const tabs = `<div class="tabs">${[['shop', 'Workshop'], ['cars', 'Cars']].map(([k, n]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('')}</div>`, re = () => { const p = G.p; G.p = ownCar(p.x, p.z, p.h); G.save(); SND.fx('cash'); }, base = { tabs, leave, pick: i => api.garage(tab, i), sel };
-      if (tab === 'shop') {
-        const e = c.eng || 0, t = c.tyre || 0, fix = Math.round((100 - c.cond) * 5), R = [['Repair', fix ? money(fix) : 'Fine', fix, () => c.cond = 100, 'Repair'], ['Engine', e < 3 ? money(500 * (e + 1)) : 'Full', e < 3 ? 500 * (e + 1) : 0, () => c.eng = e + 1, 'Upgrade'], ['Tyres', t < 3 ? money(400 * (t + 1)) : 'Full', t < 3 ? 400 * (t + 1) : 0, () => c.tyre = t + 1, 'Upgrade']], r = R[sel];
-        bay({ ...base, title: C.name, sub: ['Bring it back to full condition.', 'More top speed and acceleration.', 'Better handling in corners.'][sel], rows: R, car: c, notes: [['roof', 'Condition', Math.round(c.cond) + '%'], ['hood', 'Engine, level ' + e + ' of 3', kmh(C)], ['wheel', 'Tyres, level ' + t + ' of 3', 'Handling ' + (C.grip * (1 + .1 * t)).toFixed(1)]], acts: btn('go', r[2] ? r[4] + ', ' + money(r[2]) : 'Nothing to do', 0, !r[2] || S.money < r[2]) + btn('x', 'Leave', 1) }); on('go', () => { S.money -= r[2]; r[3](); re(); api.garage('shop', sel); });
-      }
-      if (tab === 'cars') {
-        const K = ['kestrel', 'dorado', 'sable', 'vanta'], own = k => S.cars.some(o => o.k === k), full = S.cars.length >= S.cap, tr = full ? Math.round(C.price * .6) : 0, k = K[sel], q = CARS.list[k], pr = q.price - tr, paint = { kestrel: 2, dorado: 1, sable: 0, vanta: 5 }[k], best = (f, u) => u + (K.every(z => CARS.list[z][f] <= q[f]) ? ', best' : '');
-        bay({ ...base, title: q.name, sub: q.note + (tr && !own(k) ? ' Price includes trading in your ' + C.name + '.' : ''), rows: K.map(z => [CARS.list[z].name, own(z) ? 'Owned' : money(CARS.list[z].price - tr)]), car: { k, paint }, notes: [['wing', 'Acceleration', best('acc', q.acc)], ['hood', 'Top speed', best('top', Math.round(q.top * 4) + ' km/h')], ['wheel', 'Handling', best('grip', q.grip)]], acts: btn('go', own(k) ? 'Owned' : 'Buy, ' + money(pr), 0, own(k) || S.money < pr) + btn('x', 'Leave', 1) });
+    garage(tab = 'shop', sel = 0, dir = 0) {
+      const S = G.S, c = S.cars[S.cur], C = CARS.list[c.k], was = G.show && G.show.table ? G.show : null, shop = tab === 'shop'; park(); const leave = () => { G.p.cond = c.cond; api.fade(() => { close(); driveOut(W.loc.shop); }); }, re = () => { const p = G.p; G.p = ownCar(p.x, p.z, p.h); G.save(); SND.fx('cash'); };
+      const page = (name, info, stats, act, n, k, paint, more) => {
+        open(`${backBtn}<div id="tabs" role="group" aria-label="Garage">${[['shop', 'Workshop'], ['cars', 'Cars']].map(([k, n]) => `<button data-t="${k}" aria-pressed="${k === tab}">${n}</button>`).join('')}</div>${purse()}<div id="who">${name}</div>${info ? `<div id="info">${info}</div>` : ''}${arrows(shop ? 'part' : 'car')}<div id="stats">${stats}${act}</div>`, 'pickcar' + (shop ? ' shop' : ''), leave);
+        G.show = { table: 1, k, paint, a: was ? was.a : .62, push: dir * 5, idle: 1, hold: 0, ...more }; turnable(); const step = d => { SND.fx('tap'); api.garage(tab, (sel + d + n) % n, d); }; on('prev', () => step(-1)); on('next', () => step(1)); on('bk', () => back());
+        document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { SND.fx('tap'); if (b.dataset.t !== tab) api.garage(b.dataset.t); });
+      };
+      if (shop) {
+        const e = c.eng || 0, t = c.tyre || 0, fix = Math.round((100 - c.cond) * 5), lvl = n => `Level ${n} of 3<span aria-hidden="true">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : i === n + 1 ? 'nx' : ''}"></i>`).join('')}</span>`;
+        const [name, part, want, info, cost, buy, verb, done, next] = [['Repair', 'repair', .5, '', fix, () => c.cond = 100, 'Repair', 'Nothing to repair', { cond: 1 }], ['Engine', 'engine', .8, lvl(e), e < 3 ? 500 * (e + 1) : 0, () => c.eng = e + 1, 'Upgrade', 'Fully upgraded', { eng: 1 }], ['Tyres', 'tyre', .38, lvl(t), t < 3 ? 400 * (t + 1) : 0, () => c.tyre = t + 1, 'Upgrade', 'Fully upgraded', { tyre: 1 }]][sel];
+        page(name, info, bars(C, c, cost ? next : {}), btn('go', cost ? verb + ', ' + money(cost) : done, 0, !cost || S.money < cost), 3, c.k, c.paint, { part, want, push: 0, cam: was ? was.cam : { ...SHOT.car } });
+        on('go', () => { if (!cost || S.money < cost) return; S.money -= cost; buy(); re(); api.garage('shop', sel); });
+      } else {
+        const K = ['kestrel', 'dorado', 'sable', 'vanta'], own = k => S.cars.some(o => o.k === k), full = S.cars.length >= S.cap, tr = full ? Math.round(C.price * .6) : 0, k = K[sel], q = CARS.list[k], pr = q.price - tr, paint = { kestrel: 2, dorado: 1, sable: 0, vanta: 5 }[k];
+        page(q.name, tr && !own(k) ? 'Your ' + C.name + ' is part of the payment' : '', bars(q), btn('go', own(k) ? 'Owned' : 'Buy, ' + money(pr), 0, own(k) || S.money < pr), 4, k, paint, { cam: was ? was.cam : null });
         on('go', () => { if (S.money < pr || own(k)) return; S.money -= pr; const n = { k, paint, cond: 100 }; if (full) S.cars[S.cur] = n; else { S.cars.push(n); S.cur = S.cars.length - 1; } re(); api.garage('cars', sel); });
       }
-      document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { SND.fx('tap'); api.garage(b.dataset.t); }); on('x', () => back());
     },
     // The apartment: couch to sleep, computer for the cars, door to the street. The picture follows the time and the weather
     home() {
@@ -148,15 +147,9 @@ const UI = (() => {
     // On the way out you choose a car, if you have more than one
     out() { if (G.S.cars.length < 2) go(); else { desk = false; api.cars(); } },
     cars(sel = G.S.cur, dir = 0, a = .62) {
-      const S = G.S, n = S.cars.length, c = S.cars[sel], C = CARS.list[c.k], e = c.eng || 0, t = c.tyre || 0, V = CARS.list.vanta, step = d => { SND.fx('tap'); api.cars((sel + d + n) % n, d, G.show.a); };
-      // white: the car as sold, orange: what its upgrades add, full length: the quickest car with everything
-      const stat = (name, v, max, up, txt = '') => `<div><p><b>${name}</b><span>${txt}</span></p><i><u style="width:${v / max * 100}%"></u><s style="width:${v * up / max * 100}%"></s></i></div>`;
-      const arr = (id, l) => `<button class="arr" id="${id}" aria-label="${l}"><svg viewBox="0 0 34 28" aria-hidden="true"><path d="M3 3l9 11-9 11"/><path d="M13 3l9 11-9 11" opacity=".6"/><path d="M23 3l9 11-9 11" opacity=".3"/></svg></button>`;
-      open(`<button class="round" id="bk" aria-label="Back"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M15 9H3M8 4L3 9l5 5"/></svg></button><h2 id="ttl">Garage car select</h2>${purse()}<div id="who">${C.name}</div>${n > 1 ? arr('prev', 'Previous car') + arr('next', 'Next car') : ''}<div id="stats">${stat('Top speed', C.top, V.top * 1.15, .05 * e, Math.round(C.top * 4 * (1 + .05 * e)) + ' km/h')}${stat('Acceleration', C.acc, V.acc * 1.36, .12 * e)}${stat('Handling', C.grip, V.grip * 1.3, .1 * t)}${stat('Condition', c.cond, 100, 0, Math.round(c.cond) + '%')}${btn('go', 'Drive')}</div>`, 'pickcar', () => api.home());
-      G.show = { table: 1, k: c.k, paint: c.paint, a, push: dir * 5, idle: 1, hold: 0 }; on('prev', () => step(-1)); on('next', () => step(1)); on('bk', () => back());
-      // drag to turn the platform; it keeps rolling a little when let go, then goes back to turning by itself
-      let id = null, x0 = 0, t0 = 0, v = 0; const p = $('panel'), T = G.show; p.onpointerdown = q => { if (G.show !== T || id !== null || q.target.closest('button')) return; id = q.pointerId; x0 = q.clientX; t0 = q.timeStamp; v = 0; T.hold = 1; T.push = T.idle = 0; try { p.setPointerCapture(id); } catch (_) {} };
-      p.onpointermove = q => { if (q.pointerId !== id) return; const d = (x0 - q.clientX) / (unit * 25), dt = Math.max(1, q.timeStamp - t0) / 1000; x0 = q.clientX; t0 = q.timeStamp; T.a += d; v = v * .5 + clamp(d / dt, -9, 9) * .5; }; p.onpointerup = p.onpointercancel = p.onlostpointercapture = q => { if (q.pointerId !== id) return; id = null; T.hold = 0; T.push = q.timeStamp - t0 > 90 ? 0 : v; T.idle = -2; };
+      const S = G.S, n = S.cars.length, c = S.cars[sel], C = CARS.list[c.k], step = d => { SND.fx('tap'); api.cars((sel + d + n) % n, d, G.show.a); };
+      open(`${backBtn}<h2 id="ttl">Garage car select</h2>${purse()}<div id="who">${C.name}</div>${n > 1 ? arrows('car') : ''}<div id="stats">${bars(C, c)}${btn('go', 'Drive')}</div>`, 'pickcar', () => api.home());
+      G.show = { table: 1, k: c.k, paint: c.paint, a, push: dir * 5, idle: 1, hold: 0 }; turnable(); on('prev', () => step(-1)); on('next', () => step(1)); on('bk', () => back());
       on('go', () => { S.cur = sel; const p = G.p; G.p = ownCar(p.x, p.z, p.h); G.save(); go(); });
     },
     race(id) {

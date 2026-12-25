@@ -267,18 +267,24 @@ function guide(a) {
 }
 // The car on its own, for the garage and home screens
 // The car picker: a slowly turning platform. Changing car gives it a push, and a finger can turn it.
-function drawTable(dt) {
-  const s = G.show, S = DAY.style(12); S.shadow = false; S.wet = S.rain = 0; S.bloom = .05; S.fogC = [.03, .03, .035]; S.fogD = 9e9; S.expo = 1.05; GFX.setStyle(S); if (!s.hold) { s.a += dt * (.22 * Math.max(0, s.idle) + s.push); s.push *= Math.exp(-3.2 * dt); s.idle = Math.min(1, s.idle + dt); }
-  const I = GFX.model(0, 0, 0), P = CARS.props; G.view = { eye: [0, 3.75, 11], at: [0, .2, 0], fov: .575, time: 0, ground: [], walls: [], mirror: [], glows: [P.pool], glowItems: [], blobs: [{ buf: P.blob, m: GFX.model(0, -.19, 0, s.a) }], items: [{ buf: P.floor, m: I }, { buf: P.table, m: GFX.model(0, 0, 0, s.a) }, { buf: CARS.buf[CARS.list[s.k].body], m: GFX.model(0, 0, 0, s.a, 0, 0, CARS.SC), tint: rgb[s.paint] }], cut: 1 }; GFX.render(G.view);
+// In the workshop the camera glides to the part you look at, and the car turns so that it can be seen.
+const SHOT = { car: { eye: [0, 3.75, 11], at: [0, .2, 0], fov: .575 } };
+function shot(s) {
+  if (!s.part) return SHOT.car; const c = CARS.at(s.k), a = s.want, P = (x, z) => [x * Math.cos(a) - z * Math.sin(a), x * Math.sin(a) + z * Math.cos(a)];
+  if (s.part === 'tyre') { const [x, z] = P(c.wx, c.wz); return { eye: [x + 1.5, 1.2, z + 3.6], at: [x + .3, .46, z - .2], fov: .62 }; }
+  if (s.part === 'engine') { const [x, z] = P(c.hood, 0); return { eye: [x + 1.1, 2.9, z + 6], at: [x - .3, 1.25, z - .3], fov: .6 }; }
+  return { eye: [.6, 2.3, 8.6], at: [.2, .42, .2], fov: .56 };
 }
-function drawShow() {
-  const w = innerWidth, h = innerHeight, as = w / h, por = as < 1, t = Math.max(.275, .43 / as), S = DAY.style(12); S.shadow = false; S.wet = 0; S.rain = 0; S.bloom = .08; S.fogC = [.03, .03, .035]; S.fogD = 9e9; GFX.setStyle(S);
-  const E = [5.6, 2.2, 6.4], A = [0, .62, 0], f = [-5.6, -1.58, -6.4], d = Math.hypot(...f), F = f.map(v => v / d), rl = Math.hypot(F[2], F[0]), R = [-F[2] / rl, 0, F[0] / rl], nx = por ? 0 : .31, ny = por ? .4 : .03, dx = nx * t * as * d, dy = ny * t * d, sh = v => [v[0] - R[0] * dx, v[1] - dy, v[2] - R[2] * dx], c = CARS.list[G.show.k];
-  G.view = { eye: sh(E), at: sh(A), fov: 2 * Math.atan(t), time: 0, ground: [], walls: [], mirror: [], glows: [], glowItems: [], items: [{ buf: CARS.buf[c.body], m: GFX.model(0, 0, 0, .22, 0, 0, CARS.SC), tint: rgb[G.show.paint] }], cut: 1 }; GFX.render(G.view); UI.frame(G.view.vp);
+function drawTable(dt) {
+  const s = G.show, S = DAY.style(12); S.shadow = false; S.wet = S.rain = 0; S.bloom = .05; S.fogC = [.03, .03, .035]; S.fogD = 9e9; S.expo = 1.05; GFX.setStyle(S);
+  if (!s.hold) { s.a += dt * ((s.part ? 0 : .22 * Math.max(0, s.idle)) + s.push); s.push *= Math.exp(-3.2 * dt); s.idle = Math.min(1, s.idle + dt); if (s.part && s.idle > 0) s.a += wrap(s.want - s.a) * (1 - Math.exp(-4 * dt)); }
+  const T = shot(s), k = 1 - Math.exp(-4.5 * dt), mix = (a, b) => a + (b - a) * k, V = s.cam = s.cam ? { eye: s.cam.eye.map((v, i) => mix(v, T.eye[i])), at: s.cam.at.map((v, i) => mix(v, T.at[i])), fov: mix(s.cam.fov, T.fov) } : T;
+  const I = GFX.model(0, 0, 0), P = CARS.props, on = (buf, x, y, z, h, c) => ({ buf, m: GFX.model(x * Math.cos(s.a) - z * Math.sin(s.a), y, x * Math.sin(s.a) + z * Math.cos(s.a), s.a + h, 0, 0, c) }), extra = s.part === 'engine' ? [on(P.engine, CARS.at(s.k).hood, 1.42, 0, 0, .82)] : s.part === 'repair' ? [on(P.tools, .5, .02, 1.95, -.3, .8)] : [];
+  G.view = { eye: V.eye, at: V.at, fov: V.fov, time: 0, ground: [], walls: [], mirror: [], glows: [P.pool], glowItems: [], blobs: [{ buf: P.blob, m: GFX.model(0, -.19, 0, s.a) }], items: [{ buf: P.floor, m: I }, { buf: P.table, m: GFX.model(0, 0, 0, s.a) }, { buf: CARS.buf[CARS.list[s.k].body], m: GFX.model(0, 0, 0, s.a, 0, 0, CARS.SC), tint: rgb[s.paint] }, ...extra], cut: 1 }; GFX.render(G.view);
 }
 function draw(dt) {
   if (G.flat) return; // a full page map covers the world
-  if (G.show) return G.show.table ? drawTable(dt) : drawShow();
+  if (G.show) return drawTable(dt);
   const v = view(dt), items = [], gl = [], blobs = [], cx = v.at[0], cz = v.at[2], C = (c0, sh) => { const live = !c0.wreck && ahead > 0, c = live ? { x: c0.x + (c0.vx || 0) * ahead, z: c0.z + (c0.vz || 0) * ahead, y: c0.y, h: c0.h + (c0.w || 0) * ahead, pitch: c0.pitch, roll: c0.roll, lean: c0.lean, s: c0.s, paint: c0.paint, wreck: c0.wreck } : c0; const m = GFX.model(c.x, c.y + (c.roll ? 1.0 * (1 - Math.cos(c.roll)) : 0) + .01, c.z, c.h, c.pitch, c.roll + c.lean, CARS.SC); const lod = c0 !== G.p && Math.hypot(c.x - cx, c.z - cz) > 30 ? '-lo' : ''; if (c.y < 2.5) blobs.push({ buf: CARS.props.blob, m: GFX.model(c.x, c.y, c.z, c.h) }); items.push({ mirror: Math.abs(c.x - cx) + Math.abs(c.z - cz) < 60, lo: CARS.buf[c.s.body + '-lo'], buf: CARS.buf[c.s.body + lod], m, tint: rgb[c.paint] }); if (!c.wreck && !c.roll) gl.push({ buf: CARS.props.cone, m: GFX.model(c.x, 0, c.z, c.h) }); };
   const near = (o, r) => Math.abs(o.x - cx) < r && Math.abs(o.z - cz) < r, far = G.mode === 'title' ? 180 : 95;
   for (const k of W.knockNear(cx, cz, 100)) if (!(k.t !== 'lamp' && G.mode === 'title') && near(k, k.t === 'lamp' ? 75 : 55)) items.push({ buf: CARS.props[k.t], m: GFX.model(k.x, k.y || 0, k.z, k.h, k.down ? k.r : 0) });
@@ -298,7 +304,7 @@ function draw(dt) {
   const hp = G.p && G.mode !== 'title' && !G.p.roll ? [G.p.x + G.p.vx * ahead + Math.cos(G.p.h) * 2.2, G.p.y + .75, G.p.z + G.p.vz * ahead + Math.sin(G.p.h) * 2.2, 1] : [0, 0, 0, 0], hd = G.p ? [Math.cos(G.p.h), -.06, Math.sin(G.p.h)] : [1, 0, 0];
   const vis = W.stream(cx, cz, far + 40, cx + (G.p && G.mode !== 'title' ? G.p.vx * 1.6 : 0), cz + (G.p && G.mode !== 'title' ? G.p.vz * 1.6 : 0)).sort((a, b) => Math.hypot(a.x - v.eye[0], a.z - v.eye[2]) - Math.hypot(b.x - v.eye[0], b.z - v.eye[2]));
   GFX.setStyle(G.style = G.mode === 'title' || !G.S ? DAY.style(21.8) : WX.light(DAY.style(G.S.time)));
-  G.view = { ...v, blobs, lamps, headP: hp, headD: hd, time: G.t, ground: [...vis.map(c => c.s), W.base], soft: W.soft, walls: vis.map(c => c.c), mirror: vis.filter(c => Math.hypot(c.x - cx, c.z - cz) < 125).map(c => c.c), glows: vis.map(c => c.g), items, glowItems: gl, dyn: dynB, skid: skidB }; GFX.render(G.view); UI.frame(G.view.vp);
+  G.view = { ...v, blobs, lamps, headP: hp, headD: hd, time: G.t, ground: [...vis.map(c => c.s), W.base], soft: W.soft, walls: vis.map(c => c.c), mirror: vis.filter(c => Math.hypot(c.x - cx, c.z - cz) < 125).map(c => c.c), glows: vis.map(c => c.g), items, glowItems: gl, dyn: dynB, skid: skidB }; GFX.render(G.view);
 }
 let acc = 0, last = 0, hudT = 0, skN = 0;
 function tick(dt) {
