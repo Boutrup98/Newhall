@@ -65,7 +65,7 @@ const UI = (() => {
   const ray = [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4, c = Math.cos(a), s = Math.sin(a), n = v => v.toFixed(1); return `M${n(12 + c * 7.6)} ${n(12 + s * 7.6)}L${n(12 + c * 10)} ${n(12 + s * 10)}`; }).join(''), CLOUD = 'M7 15a4.5 4.5 0 0 1 .4-9 5.5 5.5 0 0 1 10.5 1.6A3.8 3.8 0 0 1 17.5 15z';
   const sky = n => { const k = n.toLowerCase(), g = /rain/.test(k) ? `<path d="${CLOUD}"/><path class="l" d="M8 18l-1 3M12.5 18l-1 3M17 18l-1 3"/>` : /cloud|overcast/.test(k) ? `<path d="${CLOUD}" transform="translate(0 2)"/>` : /clear/.test(k) ? '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>' : `<circle cx="12" cy="12" r="4.6"/><path class="l" d="${ray}"/>`; return `<svg viewBox="0 0 24 24" aria-hidden="true">${g}</svg>${esc(n)}`; };
   const signal = () => { const d = Math.hypot(G.p.x - 2000, G.p.z - 1350), n = d < 700 ? 4 : d < 1050 ? 3 : d < 1450 ? 2 : 1; return `<svg class="sig" viewBox="0 0 22 16" role="img" aria-label="Signal ${n} of 4">${[0, 1, 2, 3].map(i => `<rect x="${i * 6}" y="${(11 - i * 3.6).toFixed(1)}" width="4" height="${(5 + i * 3.6).toFixed(1)}" rx="1"${i < n ? '' : ' opacity=".28"'}/>`).join('')}</svg>`; };
-  const VERSION = '0.22'; // the same as versionName in app/build.gradle
+  const VERSION = '0.23'; // the same as versionName in app/build.gradle
   const status = () => `${AUTO.avg ? Math.round(1 / AUTO.avg) + ' frames per second, g' : 'G'}raphics ${['low', 'medium', 'high'][GFX.getTier()]} ${Math.round(GFX.getQuality() * 100)}%, version ${VERSION}`;
   const GEAR = '<circle class="l" cx="12" cy="12" r="5"/><path class="l" d="' + [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = (i + .5) * Math.PI / 4, c = Math.cos(a), s = Math.sin(a), n = v => v.toFixed(1); return `M${n(12 + c * 5.4)} ${n(12 + s * 5.4)}L${n(12 + c * 9)} ${n(12 + s * 9)}`; }).join('') + '"/>';
   const topBar = (shut, app, gps = 1) => `${app ? '<button class="round" id="bk" aria-label="Back to the car screen"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M15 9H3M8 4L3 9l5 5"/></svg></button>' : ''}<div id="tb"><div><b>${DAY.text(G.S.time)}</b><span>${sky(WX.name(G.S.time))}</span></div>${gps ? `<span>GPS${signal()}</span>` : ''}</div>${shut ? `<button class="round" id="x" aria-label="${shut}"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3l12 12M15 3L3 15"/></svg></button>` : ''}`;
@@ -158,7 +158,7 @@ const UI = (() => {
         on('go', () => { if (same() || S.money < L[at].price) return; S.money -= L[at].price; c[key] = at; if (isL) c.lcol = tone; re(); api.garage(tab, sel); });
       } else {
         const { k, paint } = sale(sel), q = CARS.list[k], pr = q.price; for (const d of [1, -1]) CARS.fetch(sale((sel + d + SALE.length) % SALE.length).k, true); CARS.fetch(k); // the neighbours are built ahead
-        const room = spaces() - S.cars.length, full = room < 1; page(q.name, `${S.cars.length} of ${spaces()} parking spaces used${full ? '. Buy a home on the car screen to get more' : ''}`, `<div id="stats">${bars(q)}${btn('go', own(k) ? 'Owned' : full ? 'No parking space' : 'Buy, ' + money(pr), 0, own(k) || full || S.money < pr)}</div>`, SALE.length, {});
+        const room = spaces() - S.cars.length, full = room < 1; page(q.name, full ? 'Parking full' : `${S.cars.length} of ${spaces()} parked`, `<div id="stats">${bars(q)}${btn('go', own(k) ? 'Owned' : full ? 'No parking space' : 'Buy, ' + money(pr), 0, own(k) || full || S.money < pr)}</div>`, SALE.length, {});
         on('go', () => { if (S.money < pr || own(k) || full) return; S.money -= pr; const n = { k, paint, cond: 100 }; S.cars.push(n); S.cur = S.cars.length - 1; re(); api.garage(tab, sel); });
       }
     },
@@ -172,10 +172,14 @@ const UI = (() => {
     },
     // On the way out you choose a car, if you have more than one
     out() { if (G.S.cars.length < 2) go(); else { desk = false; api.cars(); } },
-    cars(sel = G.S.cur, dir = 0, a = .62) {
+    cars(sel = G.S.cur, dir = 0, a = .62, ask = false) { // ask: the car stands there while you decide to sell it
       const S = G.S, n = S.cars.length, c = S.cars[sel], C = CARS.list[c.k], step = d => { SND.fx('tap'); api.cars((sel + d + n) % n, d, G.show.a); };
-      open(`${backBtn}<h2 id="ttl">Garage car select</h2>${purse()}<div id="who">${C.name}</div>${n > 1 ? arrows('car') : ''}<div id="stats">${bars(C, c)}${btn('go', 'Drive')}</div>`, 'pickcar', () => api.home());
+      open(`${backBtn}<h2 id="ttl">Garage car select</h2>${purse()}<div id="who">${C.name}</div>${n > 1 && !ask ? arrows('car') : ''}${ask ? `<div id="ask"><p><b>Sell for ${money(worth(c))}?</b></p>${btn('keep', 'Keep it', 1)}${btn('sell', 'Sell')}</div>` : `${n > 1 ? btn('sell', 'Sell, ' + money(worth(c)), 1) : ''}<div id="stats">${bars(C, c)}${btn('go', 'Drive')}</div>`}`, 'pickcar', ask ? () => api.cars(sel, 0, G.show.a) : () => api.home());
       G.show = { table: 1, k: c.k, paint: c.paint, rim: c.rim || 0, livery: c.livery, lcol: c.lcol, spoiler: c.spoiler, a, push: dir * 5, idle: 1, hold: 0 }; turnable(); on('prev', () => step(-1)); on('next', () => step(1)); on('bk', () => back());
+      on('keep', () => back()); on('sell', () => {
+        if (!ask) return api.cars(sel, 0, G.show.a, true); if (n < 2) return; S.money += worth(c); S.cars.splice(sel, 1); if (sel < S.cur) S.cur--; else if (sel === S.cur) { S.cur = Math.min(sel, n - 2); const p = G.p; G.p = ownCar(p.x, p.z, p.h); }
+        G.save(); SND.fx('cash'); api.cars(Math.min(sel, n - 2), 1, G.show.a);
+      });
       on('go', () => { S.cur = sel; const p = G.p; G.p = ownCar(p.x, p.z, p.h); G.save(); go(); });
     },
     race(id) {
@@ -218,7 +222,7 @@ const UI = (() => {
         const H = HOMES[i], mine = owns(i), here = desk && site === W.loc.homes[i], poor = S.money < H.price, img = document.querySelector('#hpic img'), src = `img/${inside ? H.pic + '-day' : 'out-' + H.pic}.webp`;
         if (img.getAttribute('src') !== src) img.src = src; img.alt = H.name + (inside ? ', the living room' : ', from the outside'); $('outs').setAttribute('aria-pressed', !inside); $('ins').setAttribute('aria-pressed', inside); document.querySelector('.purse').textContent = money(S.money);
         HOMES.forEach((h, k) => { const b = $('h-' + k); b.className = k === i ? 'on' : ''; b.setAttribute('aria-current', k === i); b.lastChild.textContent = owns(k) ? 'Yours' : money(h.price); });
-        $('hbuy').innerHTML = `<div><b>${H.name}</b><p>${up(H.where)}</p><p><em aria-hidden="true">P</em>${mine ? H.cars.length + ' of your ' + spaces() : H.cars.length} parking spaces</p></div>${G.mission ? '' : btn('where', 'Show on map', 1)}${mine ? here ? btn('go', 'You are here', 0, 1) : G.mission ? btn('go', 'Yours', 0, 1) : btn('go', 'Drive there') : btn('go', poor ? 'You need ' + money(H.price - S.money) + ' more' : 'Buy for ' + money(H.price), 0, poor)}`;
+        $('hbuy').innerHTML = `<div><b>${H.name}</b><p>${up(H.where)}</p><p><em aria-hidden="true">P</em>${mine ? H.cars.length + ' of your ' + spaces() : H.cars.length} parking spaces</p></div>${G.mission ? '' : btn('where', 'Show on map', 1)}${mine ? here ? btn('go', 'You are here', 0, 1) : G.mission ? btn('go', 'Yours', 0, 1) : btn('go', 'Drive there') : btn('go', 'Buy for ' + money(H.price), 0, poor)}`;
         const route = () => { const Y = W.loc.homes[i]; G.waypoint = { x: Y.x, z: Y.z, name: Y.name }; G.route = W.gps(G.p.x, G.p.z, Y.x, Y.z); G.lane = null; };
         on('where', () => { route(); api.map(() => api.homes(i)); });
         on('go', () => { if (mine) { route(); return desk ? api.out() : close(); } if (S.money < H.price) return; S.money -= H.price; S.homes.push(i); G.save(); SND.fx('cash'); show(); });

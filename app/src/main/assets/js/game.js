@@ -173,6 +173,8 @@ function payJob(own, then) {
 // Homes: S.homes are the ones you own, in the order you bought them, S.at the one you were in last. Your cars fill the parking spaces of the newest home first
 const owns = i => G.S.homes.includes(i), homeSite = () => W.loc.homes[G.S.at] || W.loc.yard, spaces = () => G.S.homes.reduce((n, i) => n + HOMES[i].cars.length, 0);
 const parkedAt = new Map();
+// What you get for a car: half of what the car, its engine and its tyres cost, less the repair it needs
+const worth = c => Math.max(100, Math.round((CARS.list[c.k].price / 2 + [0, 250, 750, 1500][c.eng || 0] + [0, 200, 600, 1200][c.tyre || 0] - (100 - c.cond) * 5) / 10) * 10);
 function parked() { let n = 0; const out = [], S = G.S; for (const i of [...S.homes].reverse()) for (const q of W.loc.homes[i].slots) { const o = S.cars[n], here = o && n !== S.cur; n++; q.s.H = here ? 1.6 : -1; if (!here) continue; const id = [o.k, o.paint, o.livery, o.lcol].join(); let c = parkedAt.get(q); if (!c || c.id !== id) parkedAt.set(q, c = Object.assign(mkCar(o.k, o.paint, q.x, q.z, q.h), { id, wreck: 1, y: .1, lv: CARS.livery(o.k, o.livery, o.paint, o.lcol) })); out.push(c); } return out; }
 // Markers -----------------------------------------------------------------------
 const racePoint = id => { const w = RACES[id].way[0], n = MAP.nodeAt(w[0], w[1]); return { x: n.x, z: n.z }; };
