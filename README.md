@@ -16,6 +16,8 @@ Open-city driving game for Android: explore Newhall (city, port, suburbs and far
 - `js/homes.js` the eight homes: price, place, parking spaces, what they look like outside and where to tap in the room. `S.homes` in a save are the homes you own. You buy them in the Homes app on the car screen
 
 Gas: `gas` on each car in a save is how full its tank is (0 to 1). The stations are `W.loc.gas`, drawn by `gasStation()` in world.js; how fast a tank empties and what it costs is under "Gas" in game.js.
+
+Nitrous: `nos` on each car in a save is its level (0 to 3); `NOS` in game.js says how long a bottle lasts and how strong it is. N on a keyboard.
 - `tools/homes.js` draws the living rooms (`img/<home>-<light>.webp`), `tools/apartment.js` the first one, `tools/outside.js` the pictures from the outside (`img/out-<home>.webp`)
 - `js/models.js` the 21 cars as 3D models in three levels of detail, and the spoilers from the workshop (`spoiler`). Liveries are drawn by the paint shader in `js/gl.js` (`livery`). The most detailed one is built in the background while you look at the car
 - `js/game.js` driving, traffic, races, jobs and the scenes at the garage at home and at the three dealers: City Motors (tuners, in the city), Hilltop Cars (SUVs, upstate) and Belmont Cars (luxury, in the residential area). Henry sends the jobs as messages (`HENRY`, `OFFER`). Balance lives in `RACES`, `JOBS` and `CARS.list`.

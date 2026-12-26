@@ -37,12 +37,13 @@ const SND = (() => {
     start, tick, hush() { if (A) A.suspend().catch(() => {}); }, wake() { if (A) A.resume().catch(() => {}); },
     rain(k) { if (A) rainG.gain.setTargetAtTime(k * .16, A.currentTime, .4); },
     engine(v, gas, slip, live) {
-      if (!A) return; const t = A.currentTime, g = [0, 9, 17, 26, 36, 60]; let k = 0; while (v > g[k + 1]) k++; const f = 48 + ((v - g[k]) / (g[k + 1] - g[k])) * 62 + k * 6;
+      if (!A) return; const t = A.currentTime, g = [0, 9, 17, 26, 36, 60]; v = Math.min(v, 59.9); let k = 0; while (v > g[k + 1]) k++; const f = 48 + ((v - g[k]) / (g[k + 1] - g[k])) * 62 + k * 6;
       eng.frequency.setTargetAtTime(f, t, .05); eng2.frequency.setTargetAtTime(f / 2, t, .05); lp.frequency.setTargetAtTime(260 + gas * 700 + v * 14, t, .08);
       engG.gain.setTargetAtTime(live ? .1 + gas * .1 : 0, t, .08); skid.gain.setTargetAtTime(live ? Math.min(.22, slip * .04) : 0, t, .04);
     },
     fx(n) {
       if (!A) return; const t = A.currentTime;
+      if (n === 'nos') { noise(master, t, .9, .4, 2600, 'bandpass'); tone(master, 90, t, .7, .22, 'sawtooth', 210); }
       if (n === 'tap') tone(master, 520, t, .06, .18); if (n === 'next') tone(master, 330, t, .05, .15, 'triangle');
       if (n === 'cash') [0, .07, .14].forEach((d, i) => tone(master, 780 + i * 260, t + d, .16, .22));
       if (n === 'hit') { noise(master, t, .22, .7, 900, 'lowpass'); tone(master, 120, t, .15, .5, 'triangle', 50); }
