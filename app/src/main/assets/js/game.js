@@ -23,7 +23,7 @@ function stepCar(c, i, dt, assist) {
   const f = [Math.cos(c.h), Math.sin(c.h)], r = [-f[1], f[0]]; let vf = c.vx * f[0] + c.vz * f[1], vl = c.vx * r[0] + c.vz * r[1]; const s = c.s, g = W.ground(c.x, c.z), off = c.off2 || 0, onG = c.y <= g + .06;
   if (onG) {
     const k = .62 + .38 * c.cond / 100, top = s.top * k * (c.boost || 1) * (1 - .3 * off);
-    if (i.gas) vf += s.acc * (1 - (vf / top) * Math.abs(vf / top)) * i.gas * dt; else vf -= vf * .35 * dt;
+    const dry = c === G.p && empty(); if (i.gas && !(dry && vf > 9)) vf += s.acc * (dry ? .4 : 1) * (1 - (vf / top) * Math.abs(vf / top)) * i.gas * dt; else vf -= vf * .35 * dt;
     if (i.brake) vf = vf > .6 ? Math.max(0, vf - 27 * (.35 + .65 * WX.grip()) * dt) : Math.max(-9, vf - 9 * dt);
     if (i.hand) vf -= vf * .45 * dt;
     const gr = s.grip * (1 - .35 * off) * WX.grip() * (i.hand ? .2 : Math.abs(vl) > 6 ? .55 : 1); vl *= Math.exp(-gr * dt); c.slip = Math.abs(vl);
@@ -154,6 +154,19 @@ function closeOffer(st) { const c = (G.S.chat || []).find(c => c.open); if (c) {
 function answer(yes) { const o = G.S.offer; if (!o || G.mission) return; say(yes ? 'On my way' : 'Not now', { me: 1 }); closeOffer(yes ? 'Accepted' : ''); if (yes) JOBS[o.type === 'delivery' ? 'fetch' : o.type](o); }
 function stepHenry(dt) { const S = G.S; if (G.mission) return; if (S.offer) { G.pill -= dt; if ((S.offer.left -= dt) < 0) closeOffer('Too late'); } else if ((G.henry -= dt) < 0) offerJob(); }
 const ghost = (k, paint, x, z, h) => ({ ...mkCar(k, paint, x, z, h), hx: 2.4, hz: 1.2, cs: Math.cos(h), sn: Math.sin(h), H: 1.4, wreck: 1 });
+// Gas. A tank lasts about ten minutes with your foot down, less in a fast car. Only your own cars use it, and not in a race.
+// Without gas the car still rolls slowly, so that you can always get to a station
+const tank = o => o.gas == null ? 1 : o.gas, thirst = o => (CARS.list[o.k].top / 42) ** 1.5, empty = () => !!(G.p && G.p.own && !G.race && tank(G.p.own) <= 0);
+const gasPrice = o => Math.ceil((1 - tank(o)) * 50 * thirst(o));
+function useGas(dt) {
+  const o = G.p.own, was = o && tank(o); if (!o || G.fill) return; o.gas = Math.max(0, was - dt / 600 * thirst(o) * (G.inp.gas ? 1 : speed(G.p) > 1 ? .3 : 0));
+  if (was > .2 && o.gas <= .2) UI.toast('Low on gas', 'Gas stations are on your map'); if (was > 0 && !o.gas) UI.toast('Out of gas', 'Drive slowly to a gas station');
+}
+const pump = () => { const q = G.p, Y = W.loc.gas.find(Y => dist(Y, q) < 16); if (!Y) return null; const dx = q.x - Y.x, dz = q.z - Y.z, u = dx * Math.cos(Y.a) + dz * Math.sin(Y.a), v = dz * Math.cos(Y.a) - dx * Math.sin(Y.a); return Math.abs(u) < 7 && v > -9 && v < 10 ? Y : null; };
+function fillUp() { // you pay for what goes in, and get as much as you have money for
+  const S = G.S, o = G.p.own, all = gasPrice(o), pay = Math.min(all, S.money); if (pay < 1 || G.fill) return; S.money -= pay; G.fill = { to: Math.min(1, tank(o) + (1 - tank(o)) * pay / all) }; SND.fx('tap');
+}
+function stepFill(dt) { const o = G.p.own; G.inp.gas = 0; G.p.vx *= .8; G.p.vz *= .8; G.p.w = 0; o.gas = Math.min(G.fill.to, tank(o) + dt * .55); if (o.gas >= G.fill.to) { G.fill = null; SND.fx('cash'); G.save(); } }
 function park() { if (G.p.own) G.p.own.cond = G.p.cond; }
 function finishJob(pay, rows, own, then) { const S = G.S; pay = Math.round(pay / 10) * 10; S.money += pay; S.jobs++; S.done[G.mission.type] = (S.done[G.mission.type] || 0) + 1; G.mission = null; G.wrecks = []; if (own) { const o = own === true ? { x: G.p.x, z: G.p.z, h: G.p.h } : own; G.p = ownCar(o.x, o.z, o.h); snapCam(); } G.save(); say(any(['Nice work. ', 'Perfect. ', 'Thanks. ']) + money(pay) + ' is yours.'); G.save(); SND.fx('cash'); UI.result('Job done', [...rows, ['Paid', money(pay)]], then); }
 function failJob(why) { const M = G.mission; G.mission = null; G.wrecks = []; if (!G.p.own) { G.p = ownCar(G.p.x, G.p.z, G.p.h); } G.waypoint = null; say(/wreck/.test(why) ? 'You wrecked it? Then there is no money.' : "Never mind, I'll find someone else."); SND.fx('lose'); UI.result('Job lost', [['Reason', why]]); }
@@ -179,12 +192,13 @@ function parked() { let n = 0; const out = [], S = G.S; for (const i of [...S.ho
 // Markers -----------------------------------------------------------------------
 const racePoint = id => { const w = RACES[id].way[0], n = MAP.nodeAt(w[0], w[1]); return { x: n.x, z: n.z }; };
 function markers() {
-  const S = G.S; if (!S || G.race) return []; const m = []; const M = G.mission; if (M) { if (M.target) m.push({ ...M.target, k: 'goal', c: 0x35e0d0 }); return m; }
-  m.push(...W.loc.homes.map(Y => ({ x: Y.x, z: Y.z, home: Y.home, k: owns(Y.home) ? 'home' : 'sale', c: 0x19b5a5, label: Y.name })), ...W.loc.dealers.map(d => ({ x: d.x, z: d.z, k: 'garage', c: 0xffc531, label: d.name, sells: d.sells })), { ...racePoint('r1'), k: 'r1', icon: '1', c: 0xff4f5e, label: 'Market Loop' }, { ...racePoint('r2'), k: 'r2', icon: '2', c: 0xff4f5e, label: 'Twin Bridges' }, { ...racePoint('r3'), k: 'r3', icon: '3', c: 0xff4f5e, label: 'Upstate Sprint' }, { ...racePoint('r4'), k: 'r4', icon: '4', c: 0xff4f5e, label: 'Newhall Loop' }, { x: W.loc.meet.x, z: W.loc.meet.z, k: 'pink', icon: '$', c: 0xff7ab8, label: 'Stake race' }); return m;
+  const S = G.S; if (!S || G.race) return []; const m = []; const M = G.mission; const gas = W.loc.gas.map(Y => ({ x: Y.x, z: Y.z, k: 'gas', c: 0xffc21f, label: Y.name })); if (M) { if (G.p && G.p.own && tank(G.p.own) <= .2) m.push(...gas); if (M.target) m.push({ ...M.target, k: 'goal', c: 0x35e0d0 }); return m; }
+  m.push(...gas, ...W.loc.homes.map(Y => ({ x: Y.x, z: Y.z, home: Y.home, k: owns(Y.home) ? 'home' : 'sale', c: 0x19b5a5, label: Y.name })), ...W.loc.dealers.map(d => ({ x: d.x, z: d.z, k: 'garage', c: 0xffc531, label: d.name, sells: d.sells })), { ...racePoint('r1'), k: 'r1', icon: '1', c: 0xff4f5e, label: 'Market Loop' }, { ...racePoint('r2'), k: 'r2', icon: '2', c: 0xff4f5e, label: 'Twin Bridges' }, { ...racePoint('r3'), k: 'r3', icon: '3', c: 0xff4f5e, label: 'Upstate Sprint' }, { ...racePoint('r4'), k: 'r4', icon: '4', c: 0xff4f5e, label: 'Newhall Loop' }, { x: W.loc.meet.x, z: W.loc.meet.z, k: 'pink', icon: '$', c: 0xff7ab8, label: 'Stake race' }); return m;
 }
 function context() {
   const p = G.p; if (G.mode === 'race') return G.race.go && !G.race.over && p.offTrack > 24 ? { t: 'Back to track', f: resetToTrack } : null; if (G.mode !== 'drive') return null; const M = G.mission;
   if (M && M.type === 'locate' && dist(p, M.hide) < 9) return { t: 'Free the car', f: () => UI.bolts(ok => { if (ok) { finishJob(M.base + 300 * (ok > 14 ? 1 : ok / 14), [['Found', CARS.list[M.car].name], ['Clamp removed', ok > 14 ? 'Fast' : 'Slow']], false); } }) };
+  if (p.own && !G.fill && tank(p.own) < .98 && G.S.money > 0 && speed(p) < 6 && pump()) return { t: 'Fill up, ' + '$' + Math.min(gasPrice(p.own), G.S.money), f: fillUp };
   if (M || speed(p) > 9) return null; for (const m of markers()) if (dist(p, m) < 10) return { r1: { t: 'Join race', f: () => UI.race('r1') }, r2: { t: 'Join race', f: () => UI.race('r2') }, r3: { t: 'Join race', f: () => UI.race('r3') }, r4: { t: 'Join race', f: () => UI.race('r4') }, pink: { t: 'Stake race', f: () => UI.race('pink') }, sale: { t: 'See this home', f: () => UI.homes(m.home) } }[m.k]; return null;
 }
 function begin(id) { UI.fade(() => startRace(id)); }
@@ -311,7 +325,7 @@ function draw(dt) {
     C(G.p); G.wrecks.forEach(c => C(c)); if (G.race) G.race.opp.forEach(c => near(c, 130) && C(c)); else { G.traffic.forEach(t => t.live && near(t, 110) && C(t)); }
     for (const b of G.bars) if (near(b, 100)) items.push({ buf: CARS.props.barrier, m: GFX.model(b.x, 0, b.z, b.r, 0, 0, 1, 1, b.hw / 7.7) });
     for (const Y of [...W.loc.homes, ...W.loc.dealers]) if (near(Y.door, 90)) { const d = Y.door, k = Y === site ? door : 0; items.push({ buf: CARS.props.door, m: GFX.model(d.x, 3 * k, d.z, d.h, 0, 0, 1, Math.max(.03, 1 - k), 1) }); }
-    if (!G.cut) for (const m of markers()) if (near(m, 110)) { gl.push({ buf: CARS.props.disc, m: GFX.model(m.x, 0, m.z, 0, 0, 0, 7 + Math.sin(G.t * 4), 1) }); items.push({ buf: CARS.props.arrow, m: GFX.model(m.x, 6 + Math.sin(G.t * 3) * .6, m.z, G.t * 1.5), noShadow: 1 }); }
+    if (!G.cut) for (const m of markers()) if (m.k !== 'gas' && near(m, 110)) { gl.push({ buf: CARS.props.disc, m: GFX.model(m.x, 0, m.z, 0, 0, 0, 7 + Math.sin(G.t * 4), 1) }); items.push({ buf: CARS.props.arrow, m: GFX.model(m.x, 6 + Math.sin(G.t * 3) * .6, m.z, G.t * 1.5), noShadow: 1 }); }
     if (G.race) { const e = G.race.P.end, q = W.pathAt(G.race.P, G.race.P.len - 1), gw = (W.nearestEdge(e.x, e.z) || { e: { w: 8 } }).e.w; if (near(e, 120)) items.push({ buf: CARS.props.beam, m: GFX.model(e.x, 0, e.z, q.h, 0, 0, 1, 1, gw / 8), noShadow: 1 }, ...[-gw, gw].map(o => ({ buf: CARS.props.pillar, m: GFX.model(e.x - Math.sin(q.h) * o, 0, e.z + Math.cos(q.h) * o, 0) }))); }
   }
   const dy = []; if (G.mode === 'race' || G.mode === 'drive') guide(dy);
@@ -329,6 +343,7 @@ function tick(dt) {
   for (const q of G.puffs) { q.x += q.vx * dt; q.y = Math.max(.1, q.y + q.vy * dt); q.z += q.vz * dt; q.vx *= .96; q.vz *= .96; q.l -= dt; if (q.c === 0xffc531) q.vy -= 18 * dt; } G.puffs = G.puffs.filter(q => q.l > 0);
   if (G.p && G.mode !== 'title' && G.mode !== 'menu') garageDoor(dt); if (G.cut) { stepScene(dt); G.traffic.forEach(t => stepTraffic(t, dt)); return; }
   if (G.mode !== 'drive' && G.mode !== 'race') return; G.S.time = (G.S.time + dt * DAY.RATE) % 24; WX.step(G.S, dt); const p = G.p, R = G.race; const hold = R && (R.t < 0 || R.over);
+  if (G.fill) stepFill(dt); else if (!R) useGas(dt);
   { stepCar(p, hold ? { steer: 0, gas: 0, brake: R.over && speed(p) > 1 ? 1 : 0, hand: 0 } : G.inp, dt, true); collide(p); knockProps(dt); }
   if (p.slip > 4.5 && p.y < .1) { const F = [Math.cos(p.h), Math.sin(p.h)]; for (const o of [-.85, .85]) { const x = p.x - F[0] * 1.5 - F[1] * o, z = p.z - F[1] * 1.5 + F[0] * o; G.skids.push({ x, z, h: Math.atan2(p.vz, p.vx), l: speed(p) * dt * .62 + .1, k: skN++ }); } if (G.skids.length > 260) G.skids.splice(0, 2); skidDirty = true; if (Math.random() < .3) puff(p.x - F[0] * 2, .4, p.z - F[1] * 2, 0xe9ddf5, .9); }
   if (WX.st.wet > .4 && p.y < .1 && speed(p) > 11 && Math.random() < .5 * WX.st.wet) { const f = [Math.cos(p.h), Math.sin(p.h)], o = Math.random() < .5 ? .8 : -.8; puff(p.x - f[0] * 2.2 - f[1] * o, .3, p.z - f[1] * 2.2 + f[0] * o, 0xd8e0ea, .55 + speed(p) * .012, .45); }

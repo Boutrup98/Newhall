@@ -30,10 +30,11 @@ const UI = (() => {
   const spotDot = (g, x, y, r, c = '#fff', e = '#0a0500') => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = c; g.fill(); g.lineWidth = r * .4; g.strokeStyle = e; g.stroke(); };
   // a place: white dot, orange when it is the goal; the dealers and homes are larger with an icon, a home that is for sale only shows while it is the goal
   const HOUSE = new Path2D('M12 3.5L2.5 11.5H5V20.5H10V15H14V20.5H19V11.5H21.5Z');
-  const top = L => [...L].sort((a, b) => /garage|home/.test(a.k) - /garage|home/.test(b.k)); // icons are drawn over the dots
+  const PUMP = new Path2D('M4 3.500Q4 2 5.500 2H12.500Q14 2 14 3.500V11H15Q17 11 17 13V17A1 1 0 0 0 19 17V9.500L16.200 6.700L17.500 5.400L20.200 8.100Q21 8.900 21 10V17A3 3 0 0 1 15 17V13H14V21H4ZM6.300 4.500V9.500H11.700V4.500Z');
+  const top = L => [...L].sort((a, b) => /garage|home|gas/.test(a.k) - /garage|home|gas/.test(b.k)); // icons are drawn over the dots
   const place = (g, x, y, r, hot, k) => {
-    const icon = k === 'garage' || k === 'home' || k === 'sale'; if (icon) r *= hot ? 1.5 : 1.75; g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = hot ? OR : '#fff'; g.fill(); g.lineWidth = icon ? r * .2 : r * .4; g.strokeStyle = hot ? '#fff' : '#0a0500'; g.stroke(); if (!icon) return;
-    const s = r * 1.3 / 24; g.save(); g.translate(x - 12 * s, y - 12 * s); g.scale(s, s); g.fillStyle = g.strokeStyle = hot ? '#1b0a02' : '#111315'; if (k !== 'garage') g.fill(HOUSE); else { g.lineCap = 'round'; g.lineWidth = 4.6; g.beginPath(); g.moveTo(5, 19); g.lineTo(12, 12); g.stroke(); g.lineCap = 'butt'; g.lineWidth = 4; g.beginPath(); g.arc(15.6, 8.4, 5, -.05, 4.76); g.stroke(); } g.restore();
+    const icon = /^(garage|home|sale|gas)$/.test(k); if (icon) r *= hot ? 1.5 : 1.75; g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = hot ? OR : '#fff'; g.fill(); g.lineWidth = icon ? r * .2 : r * .4; g.strokeStyle = hot ? '#fff' : '#0a0500'; g.stroke(); if (!icon) return;
+    const s = r * 1.3 / 24; g.save(); g.translate(x - 12 * s, y - 12 * s); g.scale(s, s); g.fillStyle = g.strokeStyle = hot ? '#1b0a02' : '#111315'; if (k === 'gas') g.fill(PUMP, 'evenodd'); else if (k !== 'garage') g.fill(HOUSE); else { g.lineCap = 'round'; g.lineWidth = 4.6; g.beginPath(); g.moveTo(5, 19); g.lineTo(12, 12); g.stroke(); g.lineCap = 'butt'; g.lineWidth = 4; g.beginPath(); g.arc(15.6, 8.4, 5, -.05, 4.76); g.stroke(); } g.restore();
   };
   const away = () => { const d = G.route ? MAP.length(G.route) : 0; return d < 995 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1) + ' km'; }; // road distance to the place on the GPS
   const was = {}, put = (id, t) => { t = String(t); if (was[id] !== t) $(id).textContent = was[id] = t; };
@@ -45,7 +46,7 @@ const UI = (() => {
     const M = G.mission; if (M && M.zone) { g.fillStyle = OR + '59'; g.beginPath(); g.arc(M.zone.x, M.zone.z, M.zone.r, 0, 7); g.fill(); } if (G.race) glow(g, G.race.P.pts, 7 / k); else if (G.route) glow(g, G.route, 7 / k); g.setTransform(1, 0, 0, 1, 0, 0);
     if (!fadeG) { fadeG = g.createRadialGradient(O, O, 70, O, O, 132); fadeG.addColorStop(0, '#000'); fadeG.addColorStop(1, 'rgba(0,0,0,0)'); } g.globalCompositeOperation = 'destination-in'; g.fillStyle = fadeG; g.fillRect(0, 0, 304, 304); g.globalCompositeOperation = 'source-over'; // streets fade out towards the rim
     // every place is a dot: on the rim in its direction from the car, and inside the map once it is in view
-    const pin = (q, r, hot, k) => { const [x, y] = at(q), dx = x - cx, dy = y - cy, a = dx * dx + dy * dy || 1, b = dy * (cy - O), t = Math.min(1, (-b + Math.sqrt(b * b - a * ((cy - O) ** 2 - R * R))) / a); place(g, cx + dx * t, cy + dy * t, r, hot, k); };
+    const pin = (q, r, hot, k) => { const [x, y] = at(q), dx = x - cx, dy = y - cy, a = dx * dx + dy * dy || 1, b = dy * (cy - O), t = Math.min(1, (-b + Math.sqrt(b * b - a * ((cy - O) ** 2 - R * R))) / a); if (k === 'gas' && !hot && t < 1) return; /* a gas station only shows once it is in view */ place(g, cx + dx * t, cy + dy * t, r, hot, k); };
     if (G.race) G.race.opp.forEach(o => { const [x, y] = at(o); if (Math.hypot(x - O, y - O) < R) spotDot(g, x, y, 9); });
     const goal = M ? M.target || (M.sig > 0 ? null : M.zone) : G.waypoint; for (const m of top(markers())) if (m.k !== 'goal' && m.k !== 'sale' && !(goal && dist(m, goal) < 2)) pin(m, 8, 0, m.k); if (goal) pin(goal, 10, 1, (markers().find(m => m.k !== 'goal' && dist(m, goal) < 2) || {}).k);
     arrow(g, cx, cy, 19, p.h + rot);
@@ -65,7 +66,7 @@ const UI = (() => {
   const ray = [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4, c = Math.cos(a), s = Math.sin(a), n = v => v.toFixed(1); return `M${n(12 + c * 7.6)} ${n(12 + s * 7.6)}L${n(12 + c * 10)} ${n(12 + s * 10)}`; }).join(''), CLOUD = 'M7 15a4.5 4.5 0 0 1 .4-9 5.5 5.5 0 0 1 10.5 1.6A3.8 3.8 0 0 1 17.5 15z';
   const sky = n => { const k = n.toLowerCase(), g = /rain/.test(k) ? `<path d="${CLOUD}"/><path class="l" d="M8 18l-1 3M12.5 18l-1 3M17 18l-1 3"/>` : /cloud|overcast/.test(k) ? `<path d="${CLOUD}" transform="translate(0 2)"/>` : /clear/.test(k) ? '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>' : `<circle cx="12" cy="12" r="4.6"/><path class="l" d="${ray}"/>`; return `<svg viewBox="0 0 24 24" aria-hidden="true">${g}</svg>${esc(n)}`; };
   const signal = () => { const d = Math.hypot(G.p.x - 2000, G.p.z - 1350), n = d < 700 ? 4 : d < 1050 ? 3 : d < 1450 ? 2 : 1; return `<svg class="sig" viewBox="0 0 22 16" role="img" aria-label="Signal ${n} of 4">${[0, 1, 2, 3].map(i => `<rect x="${i * 6}" y="${(11 - i * 3.6).toFixed(1)}" width="4" height="${(5 + i * 3.6).toFixed(1)}" rx="1"${i < n ? '' : ' opacity=".28"'}/>`).join('')}</svg>`; };
-  const VERSION = '0.23'; // the same as versionName in app/build.gradle
+  const VERSION = '0.24'; // the same as versionName in app/build.gradle
   const status = () => `${AUTO.avg ? Math.round(1 / AUTO.avg) + ' frames per second, g' : 'G'}raphics ${['low', 'medium', 'high'][GFX.getTier()]} ${Math.round(GFX.getQuality() * 100)}%, version ${VERSION}`;
   const GEAR = '<circle class="l" cx="12" cy="12" r="5"/><path class="l" d="' + [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = (i + .5) * Math.PI / 4, c = Math.cos(a), s = Math.sin(a), n = v => v.toFixed(1); return `M${n(12 + c * 5.4)} ${n(12 + s * 5.4)}L${n(12 + c * 9)} ${n(12 + s * 9)}`; }).join('') + '"/>';
   const topBar = (shut, app, gps = 1) => `${app ? '<button class="round" id="bk" aria-label="Back to the car screen"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M15 9H3M8 4L3 9l5 5"/></svg></button>' : ''}<div id="tb"><div><b>${DAY.text(G.S.time)}</b><span>${sky(WX.name(G.S.time))}</span></div>${gps ? `<span>GPS${signal()}</span>` : ''}</div>${shut ? `<button class="round" id="x" aria-label="${shut}"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3l12 12M15 3L3 15"/></svg></button>` : ''}`;
@@ -108,7 +109,7 @@ const UI = (() => {
     scene(v) { $('bars2').className = v ? 'on' : ''; api.hud(!v); },
     update() {
       if ($('hud').hidden || !G.p || !G.S) return; const S = G.S, p = G.p, M = G.mission, R = G.race; mini(); put('cash', money(S.money)); const nw = !R && !M && S.offer && !S.offer.seen, pill = nw && G.pill > 0; $('carBtn').hidden = !!(R || pill); $('msgBtn').hidden = !pill; $('carBtn').classList.toggle('new', !!nw); // a new message shows as a bubble for a while, then as a dot on the button
-      const v = Math.round(speed(p) * 4); put('kmh', v); $('speed').querySelector('.r1').style.strokeDasharray = Math.min(100, v / 2.2) + ' 200'; const c = $('cond'); c.firstElementChild.style.width = p.cond + '%'; c.classList.toggle('low', p.cond < 35);
+      const v = Math.round(speed(p) * 4); put('kmh', v); $('speed').querySelector('.r1').style.strokeDasharray = Math.min(100, v / 2.2) + ' 200'; const c = $('cond'); c.firstElementChild.style.width = p.cond + '%'; c.classList.toggle('low', p.cond < 35); { const t = p.own && !R ? tank(p.own) : -1, G2 = $('fuel'); G2.style.display = t < 0 ? 'none' : ''; if (t >= 0) { G2.classList.toggle('low', t <= .2); G2.querySelector('.r1').style.strokeDasharray = t * 100 + ' 200'; G2.setAttribute('aria-label', 'Gas ' + Math.round(t * 100) + '%'); } }
       let a = '', b = '', sig = ''; if (R) { a = R.D.name + ', ' + R.pos + ' of ' + (R.opp.length + 1); b = Math.max(0, Math.round((R.P.len - p.prog) / 10) * 10) + ' m left' + (R.t > 0 ? ', ' + fmt(R.t) : ''); } else if (M) { a = M.title; b = M.time !== undefined ? (M.time > 0 ? Math.ceil(M.time) + ' s left, ' : 'Late, ') + Math.round(p.cond) + '% intact' : M.sub; if (M.type === 'locate') { sig = [1, 2, 3, 4, 5].map(i => `<i class="${i <= M.sig ? 'on' : ''}" style="height:${i * 20}%"></i>`).join(''); b = M.sig ? 'Signal found. Follow the bars.' : M.sub; } } else if (G.waypoint && G.route) { a = G.waypoint.name || 'Your route'; b = away() + ' away'; }
       put('taskT', a); put('taskS', b); if (was.bars !== sig) $('bars').innerHTML = was.bars = sig; $('task').classList.toggle('off', !a);
       const x = context(); $('ctx').hidden = !x; $('street').hidden = !!R; if (x) { put('ctx', x.t); ctxF = x.f; }
@@ -221,8 +222,8 @@ const UI = (() => {
       const show = () => {
         const H = HOMES[i], mine = owns(i), here = desk && site === W.loc.homes[i], poor = S.money < H.price, img = document.querySelector('#hpic img'), src = `img/${inside ? H.pic + '-day' : 'out-' + H.pic}.webp`;
         if (img.getAttribute('src') !== src) img.src = src; img.alt = H.name + (inside ? ', the living room' : ', from the outside'); $('outs').setAttribute('aria-pressed', !inside); $('ins').setAttribute('aria-pressed', inside); document.querySelector('.purse').textContent = money(S.money);
-        HOMES.forEach((h, k) => { const b = $('h-' + k); b.className = k === i ? 'on' : ''; b.setAttribute('aria-current', k === i); b.lastChild.textContent = owns(k) ? 'Yours' : money(h.price); });
-        $('hbuy').innerHTML = `<div><b>${H.name}</b><p>${up(H.where)}</p><p><em aria-hidden="true">P</em>${mine ? H.cars.length + ' of your ' + spaces() : H.cars.length} parking spaces</p></div>${G.mission ? '' : btn('where', 'Show on map', 1)}${mine ? here ? btn('go', 'You are here', 0, 1) : G.mission ? btn('go', 'Yours', 0, 1) : btn('go', 'Drive there') : btn('go', 'Buy for ' + money(H.price), 0, poor)}`;
+        HOMES.forEach((h, k) => { const b = $('h-' + k); b.className = k === i ? 'on' : ''; b.setAttribute('aria-current', k === i); b.lastChild.textContent = owns(k) ? 'Owned' : money(h.price); });
+        $('hbuy').innerHTML = `<div><b>${H.name}</b><p>${up(H.where)}</p><p><em aria-hidden="true">P</em>${mine ? H.cars.length + ' of your ' + spaces() : H.cars.length} parking spaces</p></div>${G.mission ? '' : btn('where', 'Show on map', 1)}${mine ? here ? btn('go', 'You are here', 0, 1) : G.mission ? btn('go', 'Owned', 0, 1) : btn('go', 'Drive there') : btn('go', 'Buy for ' + money(H.price), 0, poor)}`;
         const route = () => { const Y = W.loc.homes[i]; G.waypoint = { x: Y.x, z: Y.z, name: Y.name }; G.route = W.gps(G.p.x, G.p.z, Y.x, Y.z); G.lane = null; };
         on('where', () => { route(); api.map(() => api.homes(i)); });
         on('go', () => { if (mine) { route(); return desk ? api.out() : close(); } if (S.money < H.price) return; S.money -= H.price; S.homes.push(i); G.save(); SND.fx('cash'); show(); });
@@ -247,6 +248,7 @@ const UI = (() => {
         // names: the most important first, on the side (or above or below) where they cover nothing
         const box = []; g.font = `600 ${u * 1.4}px "Instrument Sans",sans-serif`; g.textAlign = 'left';
         for (const { m, q, hot } of used.reverse().sort((a, b) => b.hot - a.hot)) {
+          if (m.k === 'gas') continue; // the pump says enough, but no other name may cover it
           const wd = g.measureText(m.label).width + u * 1.6, r = u * 1.8, free = ([x, y]) => x > u && x + wd < w() - u && !box.some(b => x < b[0] + b[2] && b[0] < x + wd && Math.abs(y - b[1]) < u * 2.6) && !used.some(o => o.m !== m && o.q[0] > x - u && o.q[0] < x + wd + u && Math.abs(y - o.q[1]) < u * 2);
           const at = [[q[0] + r, q[1]], [q[0] - r - wd, q[1]], [q[0] - wd / 2, q[1] - u * 3], [q[0] - wd / 2, q[1] + u * 3]].find(free) || (hot ? [q[0] + r, q[1]] : null); if (!at) continue;
           box.push([...at, wd]); g.fillStyle = hot ? '#fff' : 'rgba(17,19,21,.88)'; g.fillRect(at[0], at[1] - u * 1.25, wd, u * 2.5); g.fillStyle = hot ? '#111315' : '#fff'; g.fillText(m.label, at[0] + u * .8, at[1] + 1);
@@ -255,7 +257,7 @@ const UI = (() => {
       };
       const soon = () => { if (!wait) { wait = 1; requestAnimationFrame(() => { wait = 0; paint(); }); } };
       const info = () => {
-        const F = G.waypoint, m = F && L.find(m => dist(m, F) < 2), a = M ? M.title : F ? F.name || 'Your route' : found() + ' of Newhall found, ' + G.S.ramps.length + ' of ' + W.ramps.length + ' jumps', b = M ? esc(M.sub) + (G.route ? ' ' + away() + ' away.' : '') : F ? away() + ' away' + (m ? ', ' + prize(m) : '') : 'Tap a place or a street to set a route';
+        const F = G.waypoint, m = F && L.find(m => dist(m, F) < 2), a = M ? M.title : F ? F.name || 'Your route' : found() + ' of Newhall found, ' + G.S.ramps.length + ' of ' + W.ramps.length + ' jumps', b = M ? esc(M.sub) + (G.route ? ' ' + away() + ' away.' : '') : F ? away() + ' away' + (m && m.k !== 'gas' ? ', ' + prize(m) : '') : 'Tap a place or a street to set a route';
         $('pick').innerHTML = `<b>${esc(a)}</b><span>${b}</span>${F && !M ? `<div class="acts">${btn('go', 'Drive there')}${btn('clr', 'Clear', 1)}</div>` : ''}`; on('go', () => desk ? api.out() : close()); on('clr', () => set(null));
       };
       const set = t => { G.waypoint = t; G.route = t ? W.gps(G.p.x, G.p.z, t.x, t.z) : null; G.lane = null; info(); paint(); };

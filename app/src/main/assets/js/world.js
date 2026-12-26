@@ -33,21 +33,21 @@ const W = (() => {
 
 
   // sign atlas --------------------------------------------------------------
-  const signs = ['CITY MOTORS', 'NOODLE KING', 'HILLTOP CARS', 'PAWN & LOAN', 'CLUB VIOLET', 'LUCKY TYRES', 'BRICK LANE BAKERY', 'BELMONT CARS', 'HOTEL ORIEL', 'NEWHALL RADIO', 'TANNERY GYM', 'VINYL VAULT', 'ALL NIGHT LAUNDRY', 'CAFE LANTERN', 'QUAY CINEMA', 'KEBAB PALACE'];
+  const signs = ['CITY MOTORS', 'NOODLE KING', 'HILLTOP CARS', 'PAWN & LOAN', 'CLUB VIOLET', 'LUCKY TYRES', 'BRICK LANE BAKERY', 'BELMONT CARS', 'HOTEL ORIEL', 'NEWHALL RADIO', 'TANNERY GYM', 'VINYL VAULT', 'ALL NIGHT LAUNDRY', 'CAFE LANTERN', 'QUAY CINEMA', 'GAS'];
   const sc = [['#ff9d2e', '#1a0d04'], ['#0c0a14', '#ff4d7a'], ['#0c0a14', '#35e0d6'], ['#f4efe6', '#1a1720'], ['#0c0a14', '#c08cff'], ['#0c0a14', '#ffb347'], ['#d92c4a', '#fff4ec'], ['#12305c', '#e8f0ff']];
   function atlas() {
     const c = document.createElement('canvas'); c.width = c.height = 2048; const g = c.getContext('2d'); g.scale(2, 2);
-    signs.forEach((t, i) => { const y = i * 64, own = i === 0 || i === 2 || i === 7, [b, f] = own ? ['#15171c', '#f4f3ef'] : sc[i % 8]; g.fillStyle = b; g.fillRect(0, y, 1024, 64); g.fillStyle = f; g.font = '800 40px Montserrat, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.save(); g.translate(512, y + 34); g.scale(2.2, 1); g.fillText(t, 0, 0, 430); g.restore(); });
+    signs.forEach((t, i) => { const y = i * 64, own = i === 0 || i === 2 || i === 7 || i === 15, [b, f] = own ? ['#15171c', '#f4f3ef'] : sc[i % 8]; g.fillStyle = b; g.fillRect(0, y, 1024, 64); g.fillStyle = f; g.font = '800 40px Montserrat, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.save(); g.translate(512, y + 34); g.scale(2.2, 1); g.fillText(t, 0, 0, 430); g.restore(); });
     GFX.texture(c);
   }
   function sign(m, k, x, y, z, w, h, nx, nz) {
     const rx = nz, rz = -nx, v1 = 1 - k * 64 / 1024, v0 = v1 - 64 / 1024, a = [x - rx * w / 2, y, z - rz * w / 2], b = [x + rx * w / 2, y, z + rz * w / 2];
     m.quad(a, b, [b[0], y + h, b[2]], [a[0], y + h, a[2]], 0xffffff, 5, [[0, v0], [1, v0], [1, v1], [0, v1]], [1, 1]);
   }
-  const ad = k => k === 0 || k === 2 || k === 7 ? k + 1 : k; // the dealers' own signs hang only on the dealers
+  const ad = k => k === 0 || k === 2 || k === 7 ? k + 1 : k === 15 ? 14 : k; // the signs of the dealers and the gas stations hang nowhere else
   const walls = [0x8f5a4c, 0xa98560, 0x5f7f80, 0x7d6070, 0xb8a488, 0x6f7a94, 0xa07068, 0x8a8494, 0xb59468, 0x6d8490];
   const roofs = [0x4a4a50, 0x565258, 0x434650, 0x5c5450];
-  const alleys = [], ramps = [], display = [], loc = { dealers: [] }, gates = [];
+  const alleys = [], ramps = [], display = [], loc = { dealers: [], gas: [] }, gates = [];
   // Lamps, bins and the like live in their own hash: they can be knocked over
   const kn = new Map(), KC = 40, prop = o => { o.ix = o.x; o.iz = o.z; const k = gk(Math.floor(o.x / KC), Math.floor(o.z / KC)), g = kn.get(k); g ? g.push(o) : kn.set(k, [o]); };
   const knockNear = (x, z, r) => { const o = [], a0 = Math.floor((x - r) / KC), a1 = Math.floor((x + r) / KC), b0 = Math.floor((z - r) / KC), b1 = Math.floor((z + r) / KC); for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) { const g = kn.get(gk(a, b)); if (g) for (const k of g) o.push(k); } return o; };
@@ -217,6 +217,35 @@ const W = (() => {
     put(o.x, o.z, a, L => { const f = L.s; f.flat(-24, 24, -17, 17, T.tile || kind === 'Tuner' ? .12 : .02, T.lot, T.tile ? 4 : 0); f.flat(-6.5, 6.5, 16.9, 20.2, .19, T.lot, 0); pavilion(L, T); }); seed = keep; return Y;
   }
   const roadside = ([e, s], sd, name, kind, sells) => { const o = M.at(e, s, sd * (e.w + 20)), a = sd > 0 ? o.h + Math.PI : o.h; claim(o.x, o.z, 24.5, 17.5, a, 0, true); return lot(o, a, name, kind, sells); };
+  // A gas station looks the same everywhere. You drive in at one end of the plot and out at the other, along the road, between two islands
+  // with pumps under white wings. u goes along the road and v comes towards it, as at the dealers; you fill up around (0, 4)
+  function gasAt(o, a) {
+    const keep = seed, at = (u, v) => ({ x: o.x + Math.cos(a) * u - Math.sin(a) * v, z: o.z + Math.sin(a) * u + Math.cos(a) * v }), box = (u, v, hx, hz, h) => { const p = at(u, v); solid(p.x, p.z, hx, hz, a, h); };
+    box(0, -12.4, 10, 3, 4); for (const v of [-1, 9]) box(0, v, 5.6, .75, 2.4); box(-20, 14, 1.4, .3, 5); box(0, 15.4, 6.5, .6, .9); box(-22.6, -2, .65, 9, .9); for (const [u, v] of GTREES) box(u, v, .4, .4);
+    gates.push(at(-14, 21), at(14, 21)); loc.gas.push({ at, a, ...at(0, 4), name: 'Gas station' }); put(o.x, o.z, a, gasStation); seed = keep;
+  }
+  const GTREES = [[21.6, 12], [21.6, 5], [-14.5, -12]], GLOW = 0xffc21f;
+  function gasStation(L) {
+    const m = L.c, f = L.s, g = L.g, W = 0xeceae4, dark = 0x2a2c31, B = (u, y, v, a, b, c, col, t = 4) => m.box(u, y, v, a, b, c, col, t);
+    f.flat(-24, 24, -17, 17, .12, 0x4a4c52, 0); for (const u of [-14, 14]) f.flat(u - 5, u + 5, 16.9, 20.2, .19, 0x4a4c52, 0);
+    // the shop
+    B(0, 0, -12.4, 20, 3.6, 6, 0xd9d6ce); B(0, 3.5, -12.4, 20.7, .1, 6.7, GLOW, 2); B(0, 3.6, -12.4, 21, .4, 7, W); B(0, 4, -12.4, 20.2, .06, 6.2, 0xb9b6ae); B(0, 2.9, -9.3, 20.1, .5, .1, GLOW); for (let i = 0; i < 10; i++) B(-9.5 + (i + .5) * 1.9, .15, -9.36, 1.74, 2.6, .1, i % 3 === 1 ? 0x5f8496 : 0xffd79a, i % 3 === 1 ? 4 : 2);
+    for (const u of [-5.6, 4.4]) { B(u, 4.06, -13, 2.4, .5, 1.7, 0x8f959c); B(u, 4.56, -13, 1.4, .06, 1.2, 0x33373d); } sign(m, 15, 0, 4.05, -8.8, 7, 1.2, 0, 1); B(0, 4, -8.95, 7.2, 1.3, .14, 0x15171c); g.glow(0, .2, -7.4, 12.4, 4, [1, .78, .48], .6);
+    // the islands with their wings
+    for (const v of [-1, 9]) {
+      B(0, .1, v, 10, .2, 1.5, 0x8f9096); for (const u of [-5.5, 5.5]) cyl(m, u, 0, .95, v, .16, GLOW, 8); for (const u of [-4, 4]) B(u, .3, v, .34, 3.7, .34, dark);
+      for (const u of [-2.4, 2.4]) { B(u, .3, v, 1.05, 1.75, .72, W); B(u, 2.05, v, 1.15, .16, .8, dark); B(u, 2.21, v, .8, .14, .5, GLOW, 2); for (const s of [-1, 1]) { B(u, 1.2, v + s * .38, .75, .55, .06, 0x12161a); B(u, 1.35, v + s * .42, .5, .28, .04, 0xbfe6ff, 2); for (const e of [-.3, .3]) B(u + e, .75, v + s * .42, .12, .4, .14, 0x15171c); } }
+      const wing = (s, u0, u1, h, col) => { const lo = [v, 4 + h], hi = [v + s * 3, 5 + h], [a, b] = s > 0 ? [hi, lo] : [lo, hi]; m.quad([u0, a[1], a[0]], [u1, a[1], a[0]], [u1, b[1], b[0]], [u0, b[1], b[0]], col, 4); };
+      for (const s of [-1, 1]) { wing(s, -6.4, 6.4, .24, W); for (const u of [-4.6, 0, 4.6]) wing(s, u - .06, u + .06, .26, 0xb9b7b0); B(0, 4.98, v + s * 3, 12.8, .28, .14, GLOW, 2);
+        for (const e of [-1, 1]) { const Q = [[e * 6.4, 4, v], [e * 6.4, 5, v + s * 3], [e * 6.4, 5.24, v + s * 3], [e * 6.4, 4.24, v]]; m.quad(...(e * s > 0 ? Q.reverse() : Q), GLOW, 2); } }
+      B(0, 4.2, v, 12.6, .12, .4, dark); g.glow(0, .2, v, 8, 6, [1, .9, .62], .65);
+    }
+    f.flat(-5, 5, 2.25, 5.75, .13, 0x5d5a44, 0); for (const v of [2.3, 5.7]) f.flat(-6, 6, v - .08, v + .08, .135, GLOW, 0);
+    { const u = -20, v = 14, z = v + .22, white = 0xf4f3ef; B(u, 0, v, 2.8, 6, .4, dark); B(u, 6, v, 2.8, .16, .44, GLOW, 2); B(u - .25, 4.25, z, .95, 1.25, .06, white, 2); B(u - .25, 4.95, z + .02, .6, .35, .06, dark); B(u + .5, 4.4, z, .14, .9, .06, white, 2); B(u + .36, 5.2, z, .4, .14, .06, white, 2); for (const y of [.8, 1.7, 2.6]) { B(u - .5, y, z, 1.1, .5, .06, 0x2c3037); B(u + .65, y, z, .9, .5, .06, GLOW, 2); } g.glow(u, .2, v + 1.6, 4, 3.4, [1, .76, .12], .4); }
+    for (let i = 0; i < 4; i++) f.flat(11.53 + i * 3.6, 11.67 + i * 3.6, -8, -2.6, .135, 0xf2f0ea, 0); // parking
+    for (const [u, v, w, d] of [[-22.6, -2, 1.3, 18], [0, 15.4, 13, 1.2]]) { B(u, 0, v, w, .45, d, W); B(u, .45, v, w - .3, .5, d - .3, 0x3f6a38, 11); }
+    for (const [u, v] of GTREES) { cyl(f, u, .02, .3, v, 1.1, W, 16); B(u, 0, v, .3, 2.4, .3, 0x5a4634); for (let i = 0; i < 5; i++) m.ell(u + Math.cos(i * 1.3) * .9, 3 + (i % 3) * .6, v + Math.sin(i * 1.3) * .9, 1.3, 1.05, 1.3, 0x4a7040, 11, 8, 5); }
+  }
   // a log on the ground, along the plot (1) or across it (0), with light ends
   const log = (m, u, v, len, r, along) => { const n = 8, at = (e, k, q = r) => { const t = k / n * 6.2832, c = Math.cos(t) * q, y = r + Math.sin(t) * q; return along ? [u + e * len / 2, y, v + c] : [u + c, y, v + e * len / 2]; }, P = []; for (let k = 0; k <= n; k++) P.push(along ? [at(1, k), at(-1, k)] : [at(-1, k), at(1, k)]); m.grid(P, () => [0x6b4524, 4]); for (const e of [-1, 1]) { const Q = []; for (let k = 0; k <= n; k++) { const j = (e > 0) !== !!along ? k : n - k; Q.push([at(e, j), at(e, j, .01)]); } m.grid(Q, () => [0xc79a62, 4]); } };
   // the building is hollow behind the open door, so you can see the car drive in; u, v count from in front of that door
@@ -282,15 +311,19 @@ const W = (() => {
         [...H.solid, [du - 5, du + 5, dv - 14.9, dv - 4.4, 5]].forEach(box); for (const [u, v] of [...H.post, [-5.1, H.hz - .6], [5.1, H.hz - .6]]) { const p = P(u, v); solid(p.x, p.z, .45, .45, a); } gates.push(P(0, H.hz + 2));
         loc.homes.push(parking({ at, a, home: i, name: H.name, door: { ...at(0, -4.6), h: a - Math.PI / 2 }, ...at(0, 1.5), h: a - Math.PI / 2 }, P, i)); const w = H.hx > 30 ? 5.5 : 4.6; put(x, z, a, L => { L.s.flat(-w, w, H.hz - .2, H.hz + 3.4, .19, 0x8a857c, 0); draw[H.pic](L); }); });
       seed = keep; }
-    { // City Motors: the same plot as the other dealers, in front of a row of houses in one city block
-      const keep = seed, [x, z] = M.cg(-157, 45), a = M.CA, P = (u, v) => ({ x: x + Math.cos(a) * u - Math.sin(a) * v, z: z + Math.sin(a) * u + Math.cos(a) * v }), box = (u, v, hx, hz, H) => { const p = P(u, v); solid(p.x, p.z, hx, hz, a, H); }; claim(x, z, 40, 32, a, 0, true);
-      loc.shop = loc.garage = lot(P(0, 14.4), a, 'City Motors', 'Tuner', 'tuners');
+    // A whole city block: a plot by the street with a row of houses behind it
+    const cityBlock = (cu, cv, fill) => {
+      const keep = seed, [x, z] = M.cg(cu, cv), a = M.CA, P = (u, v) => ({ x: x + Math.cos(a) * u - Math.sin(a) * v, z: z + Math.sin(a) * u + Math.cos(a) * v }), box = (u, v, hx, hz, H) => { const p = P(u, v); solid(p.x, p.z, hx, hz, a, H); }; claim(x, z, 40, 32, a, 0, true);
+      fill(P(0, 14.4), a);
       put(x, z, a, L => { for (const [p, q] of [[-40, -24], [24, 40]]) L.s.flat(p, q, -32, 33.5, .12, 0x8d8883, 4); L.s.flat(-24, 24, -32, -2.6, .12, 0x8d8883, 4); L.s.flat(-24, 24, 31.4, 33.5, .12, 0x8d8883, 4); }); [[-26.5, 26, 11], [0, 26, 17], [26.5, 26, 13]].forEach(([u, w, h], i) => { box(u, -20.5, w / 2, 9, h); const p = P(u, -20.5); put(p.x, p.z, a, L => building(L.c, L.g, w, 18, h, {})); });
-      for (const u of [-36, -28.5, 28.5, 36]) for (const v of [0, 11, 22]) { const p = P(u, v); (u + v) % 2 ? leafy(p.x, p.z, 1.1) : palm(p.x, p.z, 1); } for (const u of [-32, 32]) for (const v of [5.5, 16.5]) { box(u, v, 1.5, .4, .5); const p = P(u, v); put(p.x, p.z, a, L => { L.c.box(0, 0, 0, 3, .5, .8, 0x6a4a34); L.g.glow(0, .2, 0, 6, 6, [1, .74, .42], .35); }); } seed = keep; }
+      for (const u of [-36, -28.5, 28.5, 36]) for (const v of [0, 11, 22]) { const p = P(u, v); (u + v) % 2 ? leafy(p.x, p.z, 1.1) : palm(p.x, p.z, 1); } for (const u of [-32, 32]) for (const v of [5.5, 16.5]) { box(u, v, 1.5, .4, .5); const p = P(u, v); put(p.x, p.z, a, L => { L.c.box(0, 0, 0, 3, .5, .8, 0x6a4a34); L.g.glow(0, .2, 0, 6, 6, [1, .74, .42], .35); }); } seed = keep; };
+    cityBlock(-157, 45, (o, a) => { loc.shop = loc.garage = lot(o, a, 'City Motors', 'Tuner', 'tuners'); }); cityBlock(263, 45, gasAt); cityBlock(-157, -135, gasAt);
     // upstate: off-roaders. Beside Market St, where the houses begin: luxury cars
     { const on = (name, x, z) => { const n = M.nearest(x, z); return [M.edges.find(e => e === n.e) || n.e, n.s]; };
       roadside(on('Upstate Rd', 1398, 420), 1, 'Hilltop Cars', 'SUV', 'SUVs');
-      roadside(on('Market St', 1222, 1190), 1, 'Belmont Cars', 'Luxury', 'luxury cars'); }
+      roadside(on('Market St', 1222, 1190), 1, 'Belmont Cars', 'Luxury', 'luxury cars');
+      // the gas stations outside the city: the port, the residential area, upstate and the west
+      for (const [x, z, sd] of [[1842, 1924, -1], [1162, 1491, 1], [1891, 491, 1], [734, 904, -1]]) { const { e, s } = M.nearest(x, z), o = M.at(e, s, sd * (e.w + 20)), a = sd > 0 ? o.h + Math.PI : o.h; claim(o.x, o.z, 24.5, 17.5, a, 0, true); gasAt(o, a); } }
     { // park
       const [x, z] = M.cg(210, -90), a = M.CA; claim(x, z, 94, 79, a, 0, true); const T = (u, v) => [x + Math.cos(a) * u - Math.sin(a) * v, z + Math.sin(a) * u + Math.cos(a) * v]; solid(x, z, 7, 7, a, 1);
       put(x, z, a, L => { const s = L.s, m = L.c; s.flat(-94, 94, -79, 79, .02, 0x4a6b2c); s.flat(-94, 94, -3, 3, .03, 0xb09a7c); s.flat(-3, 3, -79, 79, .03, 0xb09a7c); m.box(0, .02, 0, 14, .6, 14, 0xb3aea8); s.flat(-6.4, 6.4, -6.4, 6.4, .64, 0x2f8fb0, 7); m.box(0, .6, 0, 2, 3, 2, 0xb8a890); m.box(0, 3.6, 0, 1, 2, 1, 0xffc531, 2); L.g.glow(0, .7, 0, 12, 12, [1, .7, .4], .5); for (const u of [-60, -30, 30, 60]) { m.box(u, 0, 5, 3, .5, .8, 0x6a4a34); } });
