@@ -245,11 +245,13 @@ const W = (() => {
       if (T.spots === 'lines') { f.flat(c - 6.68, c + 6.68, 2.6, 2.76, .135, 0xf2f0ea, 0); for (const d of [-4.4, 0, 4.4]) { m.box(c + d, .12, 3.05, 2.2, .16, .28, 0xf2c230, 4); m.box(c + d, .12, 3.05, .7, .165, .285, 0x1d1f25, 4); } } else for (const d of [-4.4, 0, 4.4]) log(m, c + d, 2.7, 3.6, .24, 1); g.glow(c, .2, 6, 8.5, 5, T.glow, .32); }
     for (const u of [-22, -18.6, 13.6, 17.4, 21.2]) { m.box(u, 0, -5, 1, .6, 1, edge, 4); m.ell(u, 1.5, -5, .62, 1.05, .62, pick(LEAF), 11, 8, 6); } g.glow(-3, .2, -1.4, 14, 5, T.glow, .5);
   }
+  // The parking spaces of a home. A car is solid only while one stands there (see parked() in game.js)
+  const parking = (Y, P, i) => { Y.slots = HOMES[i].cars.map(([u, v]) => { const p = P(u, v), s = solid(p.x, p.z, 2.3, .95, Y.a + Math.PI / 2, 1.6); s.H = -1; return { ...p, h: Y.a + Math.PI / 2, s }; }); return Y; };
   // Special places --------------------------------------------------------------------------------------
   function places() {
     { // the first home: a walled yard on Brick Lane with a garage. Seen from the street, u goes right along it from the gate and v comes towards it
       const keep = seed, e = M.edges.find(e => e.name === 'Brick Lane' && Math.abs(M.at(e, e.len / 2).x - 2260) < 40), o = M.at(e, 75, -26), a = o.h, P = (u, v) => ({ x: o.x + Math.cos(a) * u - Math.sin(a) * v, z: o.z + Math.sin(a) * u + Math.cos(a) * v }), box = (u0, u1, v0, v1, H) => { const p = P((u0 + u1) / 2, (v0 + v1) / 2); solid(p.x, p.z, (u1 - u0) / 2, (v1 - v0) / 2, a, H); };
-      loc.yard = { at: P, a, door: { ...P(0, -4.6), h: a - Math.PI / 2 } }; loc.home = { ...P(0, 1.5), h: a - Math.PI / 2 }; loc.gate = P(0, 24); { const c = P(-10.5, 0); claim(c.x, c.z, 16.7, 15.2, a, 0, true); }
+      loc.yard = { at: P, a, home: 0, name: HOMES[0].name, door: { ...P(0, -4.6), h: a - Math.PI / 2 }, ...P(0, 1.5), h: a - Math.PI / 2 }; loc.homes = [parking(loc.yard, P, 0)]; loc.home = { ...P(0, 1.5), h: a - Math.PI / 2 }; loc.gate = P(0, 24); { const c = P(-10.5, 0); claim(c.x, c.z, 16.7, 15.2, a, 0, true); }
       box(-5, 5, -15, -4.5, 3.8); box(-27, -5.4, -15, -5, 9); box(-27, -4, 14.3, 14.9, 1.5); box(4, 6, 14.3, 14.9, 1.5); box(-27, -26.4, -5, 14.9, 1.5); box(5.4, 6, -4.5, 14.9, 1.5); box(-14.4, -12.6, 5.8, 7.6, 1);
       const tr = P(-22, 9.5); solid(tr.x, tr.z, .4, .4);
       put(o.x, o.z, a, L => {
@@ -263,6 +265,7 @@ const W = (() => {
         // wall and gate
         const wall = (u0, u1, v0, v1) => { const x = (u0 + u1) / 2, z = (v0 + v1) / 2; m.box(x, 0, z, u1 - u0, 1.4, v1 - v0, brick); m.box(x, 1.4, z, u1 - u0 + .16, .14, v1 - v0 + .16, cap); }; wall(-27, -4, 14.4, 14.8); wall(4, 6, 14.4, 14.8); wall(-27, -26.6, -5, 14.8); wall(5.6, 6, -4.5, 14.8);
         for (const x of [-4, 4]) { m.box(x, 0, 14.6, .8, 2.3, .8, brick); m.box(x, 2.3, 14.6, 1, .16, 1, cap); m.box(x, 2.46, 14.6, .42, .5, .42, 0xffdf9e, 2); g.glow(x, .22, 15.2, 5, 5, [1, .68, .34], .5); for (let k = 0; k < 7; k++) m.box(x * 1.02, .2, 13.8 - k * .5, .08, 1.5, .08, dark); m.box(x * 1.02, 1.6, 12.3, .1, .1, 3.4, dark); m.box(x * 1.02, .3, 12.3, .1, .1, 3.4, dark); }
+        for (const u of [-23.8, -19, -14.2]) s.flat(u - .07, u + .07, -4, 1.8, .15, WHITE, 0); s.flat(-23.8, -14.2, -4.1, -3.96, .15, WHITE, 0); // two parking spaces
         // the garage is hollow, so you can see the car drive in
         const gw = 0xa8a095; m.box(-4.35, 0, -9.75, 1.3, 3.7, 10.5, gw); m.box(4.35, 0, -9.75, 1.3, 3.7, 10.5, gw); m.box(0, 0, -14.8, 10, 3.7, .4, gw); m.box(0, 3, -4.75, 7.5, .7, .5, gw); m.box(0, 3.7, -9.75, 10.5, .3, 11, 0x5a5d62, 0, 0x4a4d52); m.box(0, 4, -4.4, 10.5, .35, .3, cap); m.box(-3, 4, -11, 1.6, .8, 1.6, 0x8a8f94);
         s.flat(-3.7, 3.7, -14.6, -4.5, .13, 0x8f8b86, 0); m.box(0, .5, -14.4, 6.4, .12, .6, 0x7a5238); m.box(-2.2, .62, -14.4, .9, .6, .4, 0xc8503a); m.box(.6, .62, -14.4, .5, .4, .4, 0x35506a); for (const u of [-2.4, 2.4]) m.box(u, 2.86, -9.5, .3, .08, 5, 0xfff0d0, 2); g.glow(0, .2, -7.5, 6, 8, [1, .82, .55], .6);
@@ -273,15 +276,21 @@ const W = (() => {
         g.glow(-16, .2, 5, 14, 12, [1, .7, .38], .4);
         m.box(-22, 0, 9.5, .35, 2.6, .35, 0x4f4032); for (let i = 0; i < 5; i++) m.ell(-22 + Math.cos(i * 1.3) * 1.1, 3.1 + (i % 3) * .6, 9.5 + Math.sin(i * 1.3) * 1.1, 1.5, 1.15, 1.5, pick(LEAF), 11, 8, 5);
       }); seed = keep; }
+    { // the homes you can buy; how they look is in homes.js
+      const keep = seed, draw = drawHomes({ pick, LEAF, PALM, cyl, log });
+      HOMES.forEach((H, i) => { if (!i) return; const [x, z, a] = H.plot, [du, dv] = H.door || [0, 0], P = (u, v) => ({ x: x + Math.cos(a) * u - Math.sin(a) * v, z: z + Math.sin(a) * u + Math.cos(a) * v }), at = (u, v) => P(u + du, v + dv), box = ([u0, u1, v0, v1, h]) => { const p = P((u0 + u1) / 2, (v0 + v1) / 2); solid(p.x, p.z, (u1 - u0) / 2, (v1 - v0) / 2, a, h); }; claim(x, z, H.hx, H.hz + 1.5, a, 0, true);
+        [...H.solid, [du - 5, du + 5, dv - 14.9, dv - 4.4, 5]].forEach(box); for (const [u, v] of [...H.post, [-5.1, H.hz - .6], [5.1, H.hz - .6]]) { const p = P(u, v); solid(p.x, p.z, .45, .45, a); } gates.push(P(0, H.hz + 2));
+        loc.homes.push(parking({ at, a, home: i, name: H.name, door: { ...at(0, -4.6), h: a - Math.PI / 2 }, ...at(0, 1.5), h: a - Math.PI / 2 }, P, i)); const w = H.hx > 30 ? 5.5 : 4.6; put(x, z, a, L => { L.s.flat(-w, w, H.hz - .2, H.hz + 3.4, .19, 0x8a857c, 0); draw[H.pic](L); }); });
+      seed = keep; }
     { // City Motors: the same plot as the other dealers, in front of a row of houses in one city block
       const keep = seed, [x, z] = M.cg(-157, 45), a = M.CA, P = (u, v) => ({ x: x + Math.cos(a) * u - Math.sin(a) * v, z: z + Math.sin(a) * u + Math.cos(a) * v }), box = (u, v, hx, hz, H) => { const p = P(u, v); solid(p.x, p.z, hx, hz, a, H); }; claim(x, z, 40, 32, a, 0, true);
-      loc.shop = loc.garage = lot(P(0, 14.4), a, 'City Motors', 'Tuner', 'tuners and workshop');
+      loc.shop = loc.garage = lot(P(0, 14.4), a, 'City Motors', 'Tuner', 'tuners');
       put(x, z, a, L => { for (const [p, q] of [[-40, -24], [24, 40]]) L.s.flat(p, q, -32, 33.5, .12, 0x8d8883, 4); L.s.flat(-24, 24, -32, -2.6, .12, 0x8d8883, 4); L.s.flat(-24, 24, 31.4, 33.5, .12, 0x8d8883, 4); }); [[-26.5, 26, 11], [0, 26, 17], [26.5, 26, 13]].forEach(([u, w, h], i) => { box(u, -20.5, w / 2, 9, h); const p = P(u, -20.5); put(p.x, p.z, a, L => building(L.c, L.g, w, 18, h, {})); });
       for (const u of [-36, -28.5, 28.5, 36]) for (const v of [0, 11, 22]) { const p = P(u, v); (u + v) % 2 ? leafy(p.x, p.z, 1.1) : palm(p.x, p.z, 1); } for (const u of [-32, 32]) for (const v of [5.5, 16.5]) { box(u, v, 1.5, .4, .5); const p = P(u, v); put(p.x, p.z, a, L => { L.c.box(0, 0, 0, 3, .5, .8, 0x6a4a34); L.g.glow(0, .2, 0, 6, 6, [1, .74, .42], .35); }); } seed = keep; }
     // upstate: off-roaders. Beside Market St, where the houses begin: luxury cars
     { const on = (name, x, z) => { const n = M.nearest(x, z); return [M.edges.find(e => e === n.e) || n.e, n.s]; };
-      roadside(on('Upstate Rd', 1398, 420), 1, 'Hilltop Cars', 'SUV', 'SUVs and workshop');
-      roadside(on('Market St', 1222, 1190), 1, 'Belmont Cars', 'Luxury', 'luxury cars and workshop'); }
+      roadside(on('Upstate Rd', 1398, 420), 1, 'Hilltop Cars', 'SUV', 'SUVs');
+      roadside(on('Market St', 1222, 1190), 1, 'Belmont Cars', 'Luxury', 'luxury cars'); }
     { // park
       const [x, z] = M.cg(210, -90), a = M.CA; claim(x, z, 94, 79, a, 0, true); const T = (u, v) => [x + Math.cos(a) * u - Math.sin(a) * v, z + Math.sin(a) * u + Math.cos(a) * v]; solid(x, z, 7, 7, a, 1);
       put(x, z, a, L => { const s = L.s, m = L.c; s.flat(-94, 94, -79, 79, .02, 0x4a6b2c); s.flat(-94, 94, -3, 3, .03, 0xb09a7c); s.flat(-3, 3, -79, 79, .03, 0xb09a7c); m.box(0, .02, 0, 14, .6, 14, 0xb3aea8); s.flat(-6.4, 6.4, -6.4, 6.4, .64, 0x2f8fb0, 7); m.box(0, .6, 0, 2, 3, 2, 0xb8a890); m.box(0, 3.6, 0, 1, 2, 1, 0xffc531, 2); L.g.glow(0, .7, 0, 12, 12, [1, .7, .4], .5); for (const u of [-60, -30, 30, 60]) { m.box(u, 0, 5, 3, .5, .8, 0x6a4a34); } });

@@ -13,6 +13,8 @@ Open-city driving game for Android: explore Newhall (city, port, suburbs and far
 - `app/src/main/assets/` is the game. Open `index.html` through a local web server to test in a browser.
 - `js/map.js` coast (with the quay and piers), river, areas and the road network; change roads here
 - `js/gl.js` renderer (night lighting, wet roads; `style` holds the mood settings), `js/world.js` streets, buildings and scenery, `js/cars.js` the car list (prices, performance, dealers) and props
+- `js/homes.js` the eight homes: price, place, parking spaces, what they look like outside and where to tap in the room. `S.homes` in a save are the homes you own. You buy them in the Homes app on the car screen
+- `tools/homes.js` draws the living rooms (`img/<home>-<light>.webp`), `tools/apartment.js` the first one, `tools/outside.js` the pictures from the outside (`img/out-<home>.webp`)
 - `js/models.js` the 21 cars as 3D models in three levels of detail, and the spoilers from the workshop (`spoiler`). Liveries are drawn by the paint shader in `js/gl.js` (`livery`). The most detailed one is built in the background while you look at the car
 - `js/game.js` driving, traffic, races, jobs and the scenes at the garage at home and at the three dealers: City Motors (tuners, in the city), Hilltop Cars (SUVs, upstate) and Belmont Cars (luxury, in the residential area). Henry sends the jobs as messages (`HENRY`, `OFFER`). Balance lives in `RACES`, `JOBS` and `CARS.list`.
 - `js/daytime.js` clock and light for each hour, `js/weather.js` sun and rain (how often and how long)

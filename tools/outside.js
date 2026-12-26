@@ -1,0 +1,9 @@
+// Photographs the homes from the outside for the homes app: img/out-<home>.webp and the small pictures in img/homes.webp
+// Usage: node outside.js out-folder (needs playwright). Then save each PNG as a 1280 x 592 WebP, and a strip of eight 222 x 150 cuts in the order of HOMES.
+const path=require('path'),{chromium}=require(process.env.PLAYWRIGHT||'playwright'),out=process.argv[2];
+(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--allow-file-access-from-files']}),p=await (await b.newContext({viewport:{width:960,height:444},deviceScaleFactor:2})).newPage();
+await p.addInitScript(()=>{window.requestAnimationFrame=()=>0});await p.goto('file://'+path.join(__dirname,'../app/src/main/assets/index.html'));await p.waitForFunction(()=>!document.getElementById('load'),null,{timeout:90000,polling:100});
+await p.evaluate(()=>{GFX.setTier(2);G.S=G.fresh();G.S.cars=G.S.cars.slice(0,1);start();for(const q of ['panel','hud','toast'])document.getElementById(q).style.display='none';WX.step=()=>{};spawnTraffic=()=>{};G.traffic.forEach(t=>t.live=false);markers=()=>[]});
+for(let i=0;i<8;i++){const pic=await p.evaluate(i=>{G.S.time=14;const Y=W.loc.homes[i];setSite(Y);Object.assign(G.p,Y.at(0,140),{h:0,vx:0,vz:0,w:0});G.route=null;
+// camera: along and out from the door, height, and the point it looks at
+const C=[[-2,32,20,-3,-2,.7],[1,33,21,0,-6,.72],[1,33,20,0,-6,.72],[1,34,20,0,-6,.72],[1,34,20,0,-6,.72],[2,40,26,0,-8,.8],[-3,44,28,-6,-8,.76],[1,42,28,-1,-8,.76]][i],e=Y.at(C[0],C[1]),f=Y.at(C[3],C[4]);view=()=>({eye:[e.x,C[2],e.z],at:[f.x,i===5?5:2,f.z],fov:C[5],focus:[f.x,1,f.z]});draw(1/60);draw(1/60);return HOMES[i].pic},i);await p.screenshot({path:path.join(out,pic+'.png')})}await b.close()})()

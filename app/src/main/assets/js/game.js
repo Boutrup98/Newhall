@@ -6,7 +6,7 @@ const G = {
   S: null, mode: 'title', t: 0, cam: { h: 0, x: 0, z: 0, k: 1 }, inp: { steer: 0, gas: 0, brake: 0, hand: 0 }, p: null, traffic: [], puffs: [], skids: [], mission: null, race: null, bars: [], flying: [], waypoint: null, route: null, lane: null, past: [], show: null, flat: false, cut: null, routeT: 0, shake: 0, hot: [1, .14, .02], wrecks: [],
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.S)); } catch (e) {} },
   load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } },
-  fresh() { return { v: MAPV, time: 18, wx: WX.fresh(), money: 500, jobs: 0, cars: [{ k: 'pico', paint: 5, cond: 100 }], cur: 0, edges: [], ramps: [], done: {}, sound: true, music: true, theme: 'orange' }; }
+  fresh() { return { v: MAPV, time: 18, wx: WX.fresh(), money: 500, jobs: 0, cars: [{ k: 'pico', paint: 5, cond: 100 }], cur: 0, homes: [0], at: 0, edges: [], ramps: [], done: {}, sound: true, music: true, theme: 'orange' }; }
 };
 const CG = MAP.cg, RACES = {
   r1: { name: 'Market Loop', way: [CG(105, 180), CG(105, 0), CG(-105, 0), CG(-105, 180), CG(105, 180)], laps: 2, prize: 600, opp: [['kite', 2, .9], ['pico', 4, .88], ['sora', 3, .84]] },
@@ -170,16 +170,20 @@ function stepMission(dt) {
 function payJob(own, then) {
   const M = G.mission, p = G.p, late = M.time < 0, c = p.cond / 100, pay = M.base * (.4 + .6 * c) * (late ? .6 : 1) + (late ? 0 : Math.min(200, M.time * 6)); finishJob(pay, [['Condition', Math.round(p.cond) + '%'], ['Delivery', late ? 'Late' : 'On time']], own, then);
 }
+// Homes: S.homes are the ones you own, in the order you bought them, S.at the one you were in last. Your cars fill the parking spaces of the newest home first
+const owns = i => G.S.homes.includes(i), homeSite = () => W.loc.homes[G.S.at] || W.loc.yard, spaces = () => G.S.homes.reduce((n, i) => n + HOMES[i].cars.length, 0);
+const parkedAt = new Map();
+function parked() { let n = 0; const out = [], S = G.S; for (const i of [...S.homes].reverse()) for (const q of W.loc.homes[i].slots) { const o = S.cars[n], here = o && n !== S.cur; n++; q.s.H = here ? 1.6 : -1; if (!here) continue; const id = [o.k, o.paint, o.livery, o.lcol].join(); let c = parkedAt.get(q); if (!c || c.id !== id) parkedAt.set(q, c = Object.assign(mkCar(o.k, o.paint, q.x, q.z, q.h), { id, wreck: 1, y: .1, lv: CARS.livery(o.k, o.livery, o.paint, o.lcol) })); out.push(c); } return out; }
 // Markers -----------------------------------------------------------------------
 const racePoint = id => { const w = RACES[id].way[0], n = MAP.nodeAt(w[0], w[1]); return { x: n.x, z: n.z }; };
 function markers() {
   const S = G.S; if (!S || G.race) return []; const m = []; const M = G.mission; if (M) { if (M.target) m.push({ ...M.target, k: 'goal', c: 0x35e0d0 }); return m; }
-  m.push(...W.loc.dealers.map(d => ({ x: d.x, z: d.z, k: 'garage', c: 0xffc531, label: d.name, sells: d.sells })), { ...W.loc.home, k: 'home', icon: '⌂', c: 0x19b5a5, label: 'Home' }, { ...racePoint('r1'), k: 'r1', icon: '1', c: 0xff4f5e, label: 'Market Loop' }, { ...racePoint('r2'), k: 'r2', icon: '2', c: 0xff4f5e, label: 'Twin Bridges' }, { ...racePoint('r3'), k: 'r3', icon: '3', c: 0xff4f5e, label: 'Upstate Sprint' }, { ...racePoint('r4'), k: 'r4', icon: '4', c: 0xff4f5e, label: 'Newhall Loop' }, { x: W.loc.meet.x, z: W.loc.meet.z, k: 'pink', icon: '$', c: 0xff7ab8, label: 'Stake race' }); return m;
+  m.push(...W.loc.homes.map(Y => ({ x: Y.x, z: Y.z, home: Y.home, k: owns(Y.home) ? 'home' : 'sale', c: 0x19b5a5, label: Y.name })), ...W.loc.dealers.map(d => ({ x: d.x, z: d.z, k: 'garage', c: 0xffc531, label: d.name, sells: d.sells })), { ...racePoint('r1'), k: 'r1', icon: '1', c: 0xff4f5e, label: 'Market Loop' }, { ...racePoint('r2'), k: 'r2', icon: '2', c: 0xff4f5e, label: 'Twin Bridges' }, { ...racePoint('r3'), k: 'r3', icon: '3', c: 0xff4f5e, label: 'Upstate Sprint' }, { ...racePoint('r4'), k: 'r4', icon: '4', c: 0xff4f5e, label: 'Newhall Loop' }, { x: W.loc.meet.x, z: W.loc.meet.z, k: 'pink', icon: '$', c: 0xff7ab8, label: 'Stake race' }); return m;
 }
 function context() {
   const p = G.p; if (G.mode === 'race') return G.race.go && !G.race.over && p.offTrack > 24 ? { t: 'Back to track', f: resetToTrack } : null; if (G.mode !== 'drive') return null; const M = G.mission;
   if (M && M.type === 'locate' && dist(p, M.hide) < 9) return { t: 'Free the car', f: () => UI.bolts(ok => { if (ok) { finishJob(M.base + 300 * (ok > 14 ? 1 : ok / 14), [['Found', CARS.list[M.car].name], ['Clamp removed', ok > 14 ? 'Fast' : 'Slow']], false); } }) };
-  if (M || speed(p) > 9) return null; for (const m of markers()) if (dist(p, m) < 10) return { r1: { t: 'Join race', f: () => UI.race('r1') }, r2: { t: 'Join race', f: () => UI.race('r2') }, r3: { t: 'Join race', f: () => UI.race('r3') }, r4: { t: 'Join race', f: () => UI.race('r4') }, pink: { t: 'Stake race', f: () => UI.race('pink') } }[m.k]; return null;
+  if (M || speed(p) > 9) return null; for (const m of markers()) if (dist(p, m) < 10) return { r1: { t: 'Join race', f: () => UI.race('r1') }, r2: { t: 'Join race', f: () => UI.race('r2') }, r3: { t: 'Join race', f: () => UI.race('r3') }, r4: { t: 'Join race', f: () => UI.race('r4') }, pink: { t: 'Stake race', f: () => UI.race('pink') }, sale: { t: 'See this home', f: () => UI.homes(m.home) } }[m.k]; return null;
 }
 function begin(id) { UI.fade(() => startRace(id)); }
 // Discovery ----------------------------------------------------------------------
@@ -192,21 +196,21 @@ function discover() {
   if (p.landed) { const t = p.landed; p.landed = 0; const r = W.ramps.find(r => dist(r, p) < 60); if (r && t > .5 && !S.ramps.includes(r.id)) { S.ramps.push(r.id); S.money += 150; SND.fx('cash'); UI.toast(r.name, 'Jump ' + S.ramps.length + ' of ' + W.ramps.length + ', bonus ' + money(150)); G.save(); } }
 }
 function toWorld(x, z, h) { G.p = ownCar(x, z, h); G.mode = 'drive'; G.race = null; G.mission = null; G.wrecks = []; G.bars = []; G.traffic.forEach(t => spawnTraffic(t)); snapCam(); G.route = G.lane = null; G.past = []; UI.hud(true); }
-function start() { UI.theme(G.S.theme); G.pill = 0; G.henry = G.S.jobs ? 20 + Math.random() * 60 : 16; const Y = W.loc.yard, p = Y.at(0, 7); toWorld(p.x, p.z, Y.a + Math.PI / 2); }
+function start() { UI.theme(G.S.theme); G.pill = 0; G.henry = G.S.jobs ? 20 + Math.random() * 60 : 16; const Y = homeSite(), p = Y.at(0, 7); toWorld(p.x, p.z, Y.a + Math.PI / 2); }
 // Home and the three dealers: the door opens when you come close, and short scenes show the car driving in and out. A tap skips them.
 let door = 0, site = null; // the closest of them, and how far its door is open
 const atShop = () => !!site && !!site.kind, atWork = () => site === W.loc.shop, bringing = () => !!G.mission && (!!G.mission.fetch || (G.mission.type === 'pickup' && !!G.mission.phase));
 function setSite(Y) { if (site !== Y) { site = Y; door = 0; } return Y; }
 const inYard = p => { const Y = site || W.loc.yard, o = Y.at(0, 0), x = p.x - o.x, z = p.z - o.z, c = Math.cos(Y.a), s = Math.sin(Y.a); return { u: x * c + z * s, v: -x * s + z * c, a: wrap(p.h - Y.a + Math.PI / 2) }; }; // a = 0 is straight into the garage
 function garageDoor(dt) {
-  const C = G.cut, p = G.p; let open = 0; if (!C) setSite(W.loc.dealers.reduce((a, d) => dist(p, d.at(0, 1.5)) < dist(p, a.at(0, 1.5)) ? d : a, W.loc.yard)); if (C) open = C.out ? C.t > .25 : !C.shut; else if (G.mode === 'drive' && (!G.mission || (atWork() && bringing())) && dist(p, site.at(0, 1.5)) < 40) { const q = inYard(p); open = Math.abs(q.u) < 8 && q.v < 17 && q.v > -5 && (Math.abs(q.a) < 1.2 || (q.v < 5 && p.vx * Math.sin(site.a) - p.vz * Math.cos(site.a) > .3)); const Y = site, d = Y.at(0, -4), to = Math.abs(wrap(Math.atan2(d.z - p.z, d.x - p.x) - p.h)), fwd = p.vx * Math.cos(p.h) + p.vz * Math.sin(p.h), back = p.vx * Math.sin(Y.a) - p.vz * Math.cos(Y.a);
+  const C = G.cut, p = G.p; let open = 0; if (!C) setSite([...W.loc.homes, ...W.loc.dealers].reduce((a, d) => dist(p, d.at(0, 1.5)) < dist(p, a.at(0, 1.5)) ? d : a)); if (C) open = C.out ? C.t > .25 : !C.shut; else if (G.mode === 'drive' && (!G.mission || (atWork() && bringing())) && dist(p, site.at(0, 1.5)) < 40 && !(site.home >= 0 && !owns(site.home))) { const q = inYard(p); open = Math.abs(q.u) < 8 && q.v < 17 && q.v > -5 && (Math.abs(q.a) < 1.2 || (q.v < 5 && p.vx * Math.sin(site.a) - p.vz * Math.cos(site.a) > .3)); const Y = site, d = Y.at(0, -4), to = Math.abs(wrap(Math.atan2(d.z - p.z, d.x - p.x) - p.h)), fwd = p.vx * Math.cos(p.h) + p.vz * Math.sin(p.h), back = p.vx * Math.sin(Y.a) - p.vz * Math.cos(Y.a);
     // it takes over when you drive towards the door, or roll against it any other way
     if (q.v > -5 && ((q.v < 6 && Math.abs(q.u) < 7 && Math.abs(q.a) < 1.2 && to < .6 && fwd > .4) || (Math.abs(q.u) < 3.4 && q.v < (Math.abs(q.a) > 1.2 ? -1.2 : 1) && back > .3))) driveIn(); }
   door = clamp(door + (open ? dt : -dt) / .7, 0, 1);
 }
 function scene(C) { G.cut = { t: 0, s: 0, ...C }; G.mode = 'cut'; G.route = G.lane = null; G.p.w = G.p.lean = G.p.roll = G.p.pitch = 0; UI.scene(true); }
 function arrive() { // what waits behind the door
-  if (!atShop()) return UI.home(); if (!bringing()) return UI.garage(); if (G.mission.fetch) { JOBS.delivery(G.mission.fetch); UI.hush(); return driveOut(W.loc.shop); } const e = site.at(0, 7); payJob({ x: e.x, z: e.z, h: site.a + Math.PI / 2 }, () => UI.fade(() => driveOut(W.loc.shop)));
+  if (!atShop()) { G.S.at = site.home; return UI.home(); } if (!bringing()) return UI.garage(); if (G.mission.fetch) { JOBS.delivery(G.mission.fetch); UI.hush(); return driveOut(W.loc.shop); } const e = site.at(0, 7); payJob({ x: e.x, z: e.z, h: site.a + Math.PI / 2 }, () => UI.fade(() => driveOut(W.loc.shop)));
 }
 function driveIn() {
   const p = G.p, Y = site, q = inYard(p); if (G.cut || Math.abs(q.a) > 1.4 || q.v < -4) { G.mode = 'cut'; return UI.fade(arrive); }
@@ -214,7 +218,7 @@ function driveIn() {
   for (let i = 0; i <= 24; i++) { const t = i / 24, t2 = t * t, t3 = t2 * t, a = 2 * t3 - 3 * t2 + 1, b = t3 - 2 * t2 + t, c = 3 * t2 - 2 * t3, d = t3 - t2; P.push({ x: a * p.x + b * F[0] + c * e.x + d * N[0], z: a * p.z + b * F[1] + c * e.z + d * N[1] }); } P.push(Y.at(0, -10));
   scene({ P, v: Math.max(3, speed(p)), h0: p.h });
 }
-function driveOut(Y = W.loc.yard) { setSite(Y); const a = Y.at(0, -10); Object.assign(G.p, { x: a.x, z: a.z, h: Y.a + Math.PI / 2, vx: 0, vz: 0, y: 0 }); door = 0; scene({ out: 1, P: [a, Y.at(0, 7)], v: 0 }); }
+function driveOut(Y = homeSite()) { setSite(Y); const a = Y.at(0, -10); Object.assign(G.p, { x: a.x, z: a.z, h: Y.a + Math.PI / 2, vx: 0, vz: 0, y: 0 }); door = 0; scene({ out: 1, P: [a, Y.at(0, 7)], v: 0 }); }
 function endScene() {
   const C = G.cut; if (!C || C.done) return; if (!C.out) { C.done = 1; UI.fade(() => { G.cut = null; door = 0; UI.scene(false); arrive(); }); return; }
   const Y = site, p = G.p, e = Y.at(0, 7), h = Y.a + Math.PI / 2; Object.assign(p, { x: e.x, z: e.z, h, vx: Math.cos(h) * 5, vz: Math.sin(h) * 5, w: 0 }); G.cut = null; G.mode = 'drive'; snapCam(); UI.scene(false); if (G.mission) UI.toast(G.mission.title, G.mission.sub); // the job, once you are outside
@@ -229,7 +233,7 @@ function stepScene(dt) {
 function newGame() { G.S = G.fresh(); start(); G.save(); driveOut(); UI.help(); }
 // cars from before version 0.19 become the new car closest to them
 const OLD = { pomelo: 'pico', kestrel: 'sora', dorado: 'ronin', sable: 'strom', vanta: 'lince' };
-function resume() { const S = G.S = G.load(); for (const c of S.cars) c.k = OLD[c.k] || c.k; if (S.offer && !CARS.list[S.offer.car]) S.offer = null; delete S.cap; if (S.time === undefined) S.time = 18; if ((S.v || 0) < MAPV) { S.v = MAPV; S.edges = []; S.ramps = []; S.done = {}; } SND.set(S.sound, S.music); start(); G.save(); driveOut(); }
+function resume() { const S = G.S = G.load(); for (const c of S.cars) c.k = OLD[c.k] || c.k; if (S.offer && !CARS.list[S.offer.car]) S.offer = null; delete S.cap; S.homes = S.homes || [0]; S.at = S.at || 0; if (S.time === undefined) S.time = 18; if ((S.v || 0) < MAPV) { S.v = MAPV; S.edges = []; S.ramps = []; S.done = {}; } SND.set(S.sound, S.music); start(); G.save(); driveOut(); }
 // Camera and frame --------------------------------------------------------------------
 function snapCam() { G.cam.h = G.p.h; G.cam.x = G.p.x; G.cam.z = G.p.z; }
 function view(dt) {
@@ -299,12 +303,12 @@ function draw(dt) {
   const v = view(dt), items = [], gl = [], blobs = [], cx = v.at[0], cz = v.at[2], C = (c0, sh) => { const live = !c0.wreck && ahead > 0, c = live ? { x: c0.x + (c0.vx || 0) * ahead, z: c0.z + (c0.vz || 0) * ahead, y: c0.y, h: c0.h + (c0.w || 0) * ahead, pitch: c0.pitch, roll: c0.roll, lean: c0.lean, s: c0.s, paint: c0.paint, wreck: c0.wreck } : c0; const m = GFX.model(c.x, c.y + (c.roll ? 1.0 * (1 - Math.cos(c.roll)) : 0) + .01, c.z, c.h, c.pitch, c.roll + c.lean, CARS.SC); const lod = c0 !== G.p || !CARS.ready(c0.s.body) ? '-lo' : ''; if (c.y < 2.5) blobs.push({ buf: CARS.props.blob, m: GFX.model(c.x, c.y, c.z, c.h) }); items.push({ mirror: Math.abs(c.x - cx) + Math.abs(c.z - cz) < 60, lo: CARS.buf[c.s.body + '-lo'], buf: CARS.buf[c.s.body + lod], m, tint: rgb[c.paint], lv: c0.lv }); if (!lod) { const sp = CARS.spoiler(c.s.body, c0.own ? c0.own.spoiler : 0); if (sp) items.push({ buf: sp, m, tint: rgb[c.paint], lv: c0.lv }); } if (c0.own) items.push({ buf: CARS.rims(c.s.body, c0.own.rim), m, tint: [1, 1, 1] }); if (!c.wreck && !c.roll) gl.push({ buf: CARS.props.cone, m: GFX.model(c.x, 0, c.z, c.h) }); };
   const near = (o, r) => Math.abs(o.x - cx) < r && Math.abs(o.z - cz) < r, far = G.mode === 'title' ? 180 : 95;
   for (const k of W.knockNear(cx, cz, 100)) if (!(k.t !== 'lamp' && G.mode === 'title') && near(k, k.t === 'lamp' ? 75 : 55)) items.push({ buf: CARS.props[k.t], m: GFX.model(k.x, k.y || 0, k.z, k.h, k.down ? k.r : 0) });
-  showroom = showroom || W.display.map(d => Object.assign(mkCar(d.car, d.paint, d.x, d.z, d.h), { wreck: 1, y: d.y })); showroom.forEach(c => near(c, 90) && C(c));
+  showroom = showroom || W.display.map(d => Object.assign(mkCar(d.car, d.paint, d.x, d.z, d.h), { wreck: 1, y: d.y })); showroom.forEach(c => near(c, 90) && C(c)); if (G.S) parked().forEach(c => near(c, 90) && C(c));
 
   if (G.mode !== 'title' && G.p) {
     C(G.p); G.wrecks.forEach(c => C(c)); if (G.race) G.race.opp.forEach(c => near(c, 130) && C(c)); else { G.traffic.forEach(t => t.live && near(t, 110) && C(t)); }
     for (const b of G.bars) if (near(b, 100)) items.push({ buf: CARS.props.barrier, m: GFX.model(b.x, 0, b.z, b.r, 0, 0, 1, 1, b.hw / 7.7) });
-    for (const Y of [W.loc.yard, ...W.loc.dealers]) if (near(Y.door, 90)) { const d = Y.door, k = Y === site ? door : 0; items.push({ buf: CARS.props.door, m: GFX.model(d.x, 3 * k, d.z, d.h, 0, 0, 1, Math.max(.03, 1 - k), 1) }); }
+    for (const Y of [...W.loc.homes, ...W.loc.dealers]) if (near(Y.door, 90)) { const d = Y.door, k = Y === site ? door : 0; items.push({ buf: CARS.props.door, m: GFX.model(d.x, 3 * k, d.z, d.h, 0, 0, 1, Math.max(.03, 1 - k), 1) }); }
     if (!G.cut) for (const m of markers()) if (near(m, 110)) { gl.push({ buf: CARS.props.disc, m: GFX.model(m.x, 0, m.z, 0, 0, 0, 7 + Math.sin(G.t * 4), 1) }); items.push({ buf: CARS.props.arrow, m: GFX.model(m.x, 6 + Math.sin(G.t * 3) * .6, m.z, G.t * 1.5), noShadow: 1 }); }
     if (G.race) { const e = G.race.P.end, q = W.pathAt(G.race.P, G.race.P.len - 1), gw = (W.nearestEdge(e.x, e.z) || { e: { w: 8 } }).e.w; if (near(e, 120)) items.push({ buf: CARS.props.beam, m: GFX.model(e.x, 0, e.z, q.h, 0, 0, 1, 1, gw / 8), noShadow: 1 }, ...[-gw, gw].map(o => ({ buf: CARS.props.pillar, m: GFX.model(e.x - Math.sin(q.h) * o, 0, e.z + Math.cos(q.h) * o, 0) }))); }
   }
