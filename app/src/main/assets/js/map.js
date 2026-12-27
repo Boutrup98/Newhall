@@ -92,7 +92,7 @@ const MAP = (() => {
       const q = H[(i + 1) % H.length]; let th = q.ang - p.ang; if (th <= 0) th += TAU; const w1 = p.e.w, w2 = q.e.w, sharp = th < 2.8; let s1 = 0, s2 = 0, C = null;
       if (sharp) { const S = Math.sin(th), c = Math.cos(th), t = 7 / Math.tan(th / 2); s1 = Math.max(0, Math.min((w2 + w1 * c) / S + t, p.e.len * .42, 48)); s2 = Math.max(0, Math.min((w1 + w2 * c) / S + t, q.e.len * .42, 48)); C = { x: n.x + (Math.cos(p.ang) * w2 + Math.cos(q.ang) * w1) / S, z: n.z + (Math.sin(p.ang) * w2 + Math.sin(q.ang) * w1) / S }; }
       p.e.trim[p.f ? 0 : 1][p.f ? 'r' : 'l'] = s1; q.e.trim[q.f ? 0 : 1][q.f ? 'l' : 'r'] = s2;
-      const e1 = (o, s) => at(p.e, p.f ? s : p.e.len - s, p.f ? o : -o), e2 = (o, s) => at(q.e, q.f ? s : q.e.len - s, q.f ? -o : o), P1 = e1(w1, s1), P2 = e2(w2, s2); n.corners.push({ P1, P2, C: C || { x: (P1.x + P2.x) / 2, z: (P1.z + P2.z) / 2 }, sharp, e1, e2, s1, s2, w1, w2, sw: Math.min(swOf(p.e, n.x, n.z), swOf(q.e, n.x, n.z)) });
+      const e1 = (o, s) => at(p.e, p.f ? s : p.e.len - s, p.f ? o : -o), e2 = (o, s) => at(q.e, q.f ? s : q.e.len - s, q.f ? -o : o), P1 = e1(w1, s1), P2 = e2(w2, s2); n.corners.push({ p, q, P1, P2, C: C || { x: (P1.x + P2.x) / 2, z: (P1.z + P2.z) / 2 }, sharp, e1, e2, s1, s2, w1, w2, sw: Math.min(swOf(p.e, n.x, n.z), swOf(q.e, n.x, n.z)) });
     });
     n.r = Math.max(...H.map(h => { const t = h.e.trim[h.f ? 0 : 1]; h.stop = Math.max(t.l, t.r, 4); return h.stop; }));
   });
@@ -106,8 +106,8 @@ const MAP = (() => {
     for (let r = 0; r < 60; r++) { if (b && (r - 1) * CELL > bd || (r - 1) * CELL > max) break; for (let a = -r; a <= r; a++) for (let c = -r; c <= r; c++) { if (Math.max(Math.abs(a), Math.abs(c)) !== r) continue; const g = grid.get(key(cx + a, cz + c)); if (!g) continue; for (let k = 0; k < g.length; k += 2) { const e = g[k], i = g[k + 1], p = e.pts[i], q = e.pts[i + 1], dx = q.x - p.x, dz = q.z - p.z, t = Math.max(0, Math.min(1, ((x - p.x) * dx + (z - p.z) * dz) / (dx * dx + dz * dz))), X = p.x + dx * t, Z = p.z + dz * t, d = hyp(x - X, z - Z); if (d < bd) bd = d, b = { e, x: X, z: Z, d, s: (i + t) * e.step, h: Math.atan2(dz, dx) }; } } }
     return b;
   }
-  // metres from a point to the nearest road surface (negative on the road)
-  function clear(x, z) { let m = 60; const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL); for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) { const g = grid.get(key(cx + a, cz + c)); if (g) for (let k = 0; k < g.length; k += 2) { const e = g[k], p = e.pts[g[k + 1]], q = e.pts[g[k + 1] + 1], dx = q.x - p.x, dz = q.z - p.z, t = Math.max(0, Math.min(1, ((x - p.x) * dx + (z - p.z) * dz) / (dx * dx + dz * dz))), d = hyp(x - p.x - dx * t, z - p.z - dz * t) - e.w; if (d < m) m = d; } } return m; }
+  // metres from a point to the nearest road surface (negative on the road). lim: right only up to this many metres, which is faster
+  function clear(x, z, lim = 60) { let m = 60; const N = lim > 16 ? 2 : 1, cx = Math.floor(x / CELL), cz = Math.floor(z / CELL); for (let a = -N; a <= N; a++) for (let c = -N; c <= N; c++) { const g = grid.get(key(cx + a, cz + c)); if (g) for (let k = 0; k < g.length; k += 2) { const e = g[k], p = e.pts[g[k + 1]], q = e.pts[g[k + 1] + 1], dx = q.x - p.x, dz = q.z - p.z, t = Math.max(0, Math.min(1, ((x - p.x) * dx + (z - p.z) * dz) / (dx * dx + dz * dz))), d = hyp(x - p.x - dx * t, z - p.z - dz * t) - e.w; if (d < m) m = d; } } return m; }
   const edgesNear = (x, z, r) => { const S = new Set(), n = Math.ceil(r / CELL), cx = Math.floor(x / CELL), cz = Math.floor(z / CELL); for (let a = -n; a <= n; a++) for (let c = -n; c <= n; c++) { const g = grid.get(key(cx + a, cz + c)); if (g) for (let k = 0; k < g.length; k += 2) S.add(g[k]); } return [...S]; };
 
   // Routes -------------------------------------------------------------------------
