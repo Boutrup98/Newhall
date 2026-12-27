@@ -13,7 +13,7 @@ const CARS = (() => {
   const G = 0x101418, K = 0x0d0d0f;
   const norm3 = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
   // Rims for your own cars. Drawn once facing you with radius 1, then set into the four wheels of a body.
-  const hub = {}, rimCache = {}, RIMS = [{ name: 'Star', price: 300, col: 0x868b92 }, { name: 'Mesh', price: 600, col: 0x868b92 }, { name: 'Turbine', price: 900, col: 0x7a4f22 }, { name: 'Dish', price: 900, col: 0x868b92 }, { name: 'Twin', price: 1200, col: 0x2b2d31 }];
+  const hub = {}, rimCache = {}, RIMS = [{ name: 'Star', price: 300, col: 0x868b92 }, { name: 'Mesh', price: 600, col: 0x868b92 }, { name: 'Turbine', price: 900, col: 0x7a4f22 }, { name: 'Dish', price: 900, col: 0x868b92 }, { name: 'Twin', price: 1200, col: 0x2b2d31 }, { name: 'Rally', price: 500, col: 0xd6d5cf }, { name: 'Aero', price: 1000, col: 0x9a9fa6 }, { name: 'Blade', price: 1400, col: 0x1d1e22, lip: 0xc01414 }, { name: 'Lattice', price: 1800, col: 0x96661a, lip: 0xa4a9b0 }];
   const PAINT = [['Red', '#e2152a'], ['Yellow', '#f0c414'], ['Turquoise', '#17b3a6'], ['Blue', '#2f66e6'], ['White', '#ecece8'], ['Purple', '#7c33d6'], ['Orange', '#f0722a'], ['Black', '#3a3d45']]; // names, and how the paints look in the light
   function rim(m, t, X, Y, Z, R, s) {
     const TAU = 6.2832, c = RIMS[t].col, D = 0x141518, vx = (p, n, col, mt) => m.vx([X + p[0] * R, Y + p[1] * R, Z + p[2] * R * s], norm3([n[0], n[1], n[2] * s]), col, mt), tri = (a, b, d, na, nb, nd, col = c, mt = 20) => { const q = [[a, na], [b, nb || na], [d, nd || na]], u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], f = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; if ((f[0] * na[0] + f[1] * na[1] + f[2] * na[2] < 0) !== (s < 0)) q.reverse(); for (const [p, n] of q) vx(p, n, col, mt); };
@@ -22,12 +22,16 @@ const CARS = (() => {
     const ring = (r0, r1, z0, z1, col = c, n = 40, mt = 20) => { const k = (z0 - z1) / Math.max(.02, r1 - r0), N = a => [Math.cos(a) * k, Math.sin(a) * k, 1]; for (let i = 0; i < n; i++) { const a = i / n * TAU, b = (i + 1) / n * TAU; tri(at(a, r0, z0), at(a, r1, z1), at(b, r1, z1), N(a), N(a), N(b), col, mt); if (r0) tri(at(a, r0, z0), at(b, r1, z1), at(b, r0, z0), N(a), N(b), N(b), col, mt); } };
     // a spoke: a ridge down the middle, two sloping faces and two walls into the wheel
     const spoke = (a, w0, w1, r0, r1, z0 = .1, z1 = .1, tw = 0) => { const p = (r, w, z) => { const x = a + tw * (r - r0), u = Math.cos(x), v = Math.sin(x); return [u * r - v * w, v * r + u * w, z]; }, sd = k => [-Math.sin(a) * k, Math.cos(a) * k], n = tw ? 4 : 1; for (let i = 0; i < n; i++) { const e = i / n, f = (i + 1) / n, r2 = r0 + (r1 - r0) * e, r3 = r0 + (r1 - r0) * f, wa = w0 + (w1 - w0) * e, wb = w0 + (w1 - w0) * f, za = z0 + (z1 - z0) * e, zb = z0 + (z1 - z0) * f; for (const k of [1, -1]) { const A = p(r2, 0, za + .035), B = p(r3, 0, zb + .035), E = p(r2, wa * k, za), F = p(r3, wb * k, zb), S = sd(k), N = [S[0] * .4, S[1] * .4, 1], W = [S[0], S[1], .1]; tri(A, B, F, N); tri(A, F, E, N); const G2 = p(r2, wa * k, za - .16), H = p(r3, wb * k, zb - .16); tri(E, F, H, W); tri(E, H, G2, W); } } };
-    ring(.955, 1.0, .125, .10); ring(.9, .955, .06, .125);
+    const L = RIMS[t].lip || c; ring(.955, 1.0, .125, .10, L); ring(.9, .955, .06, .125, L);
     if (t === 0) for (let i = 0; i < 5; i++) spoke(i / 5 * TAU + .3, .13, .17, .05, .93);
     if (t === 1) for (let i = 0; i < 10; i++) for (const w of [.5, -.5]) spoke(i / 10 * TAU, .035, .035, .1, .93, .08, .09, w);
     if (t === 2) for (let i = 0; i < 14; i++) spoke(i / 14 * TAU, .05, .085, .16, .93, .1, .05, .55);
     if (t === 3) { ring(.62, .92, .02, .09); for (let i = 0; i < 6; i++) spoke(i / 6 * TAU, .09, .13, .05, .64, .04, .03); }
     if (t === 4) for (let i = 0; i < 5; i++) for (const w of [-.11, .11]) spoke(i / 5 * TAU + .3 + w, .05, .06, .1, .93);
+    if (t === 5) { for (let i = 0; i < 6; i++) spoke(i / 6 * TAU + .26, .15, .11, .05, .93, .12, .06); ring(.78, .92, .04, .06); } // six wide spokes
+    if (t === 6) { ring(.17, .56, .12, .1); ring(.56, .7, .1, .085); ring(.84, .92, .07, .06); for (let i = 0; i < 10; i++) spoke(i / 10 * TAU, .1, .125, .66, .88, .075, .06); ring(.555, .572, .112, .1, D, 40, 21); } // almost closed, with ten slots
+    if (t === 7) for (let i = 0; i < 7; i++) spoke(i / 7 * TAU, .06, .15, .12, .93, .12, .05, .75); // seven blades that lean
+    if (t === 8) { ring(.8, .92, .02, .09, L); for (let i = 0; i < 16; i++) for (const w of [1.05, -1.05]) spoke(i / 16 * TAU, .022, .024, .16, .83, .1, .045, w); } // thin crossed spokes in a polished dish
     ring(0, .17, .15, .13, c, 24); ring(.17, .2, .13, .02, c, 24); ring(0, .075, .16, .155, D, 16, 21); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU, x = Math.cos(a) * .125, y = Math.sin(a) * .125; for (let j = 0; j < 6; j++) { const q = b => [x + Math.cos(b) * .02, y + Math.sin(b) * .02, .155]; tri([x, y, .16], q(j * 1.0472), q((j + 1) * 1.0472), [0, 0, 1], 0, 0, D, 21); } }
   }
   // Three versions of each car: '-lo' for traffic, a finer one for the car you drive, and the best one with glass and an interior for the garage
@@ -40,9 +44,14 @@ const CARS = (() => {
   // What is on the boot lid: 0 is what the car came with, 1 nothing
   const SPOILERS = [{ name: 'Standard', price: 200 }, { name: 'None', price: 200 }, { name: 'Lip', price: 400 }, { name: 'Ducktail', price: 700 }, { name: 'Street wing', price: 900 }, { name: 'GT wing', price: 1500 }];
   const spoiler = (k, t = 0, hi) => t === 1 ? null : t ? cached(k + 's' + t + (hi ? '+' : ''), m => m.v = MODELS.spoiler(k, t, hi).v) : hi && best[k] ? best[k].wing : mid[k] || null;
+  const KITS = [{ name: 'None', price: 0 }, { name: 'Street', price: 1200 }, { name: 'Sport', price: 2200 }, { name: 'Wide body', price: 3800 }, { name: 'Bolt-on', price: 3000 }], kit = (k, t, hi) => t ? cached(k + 'k' + t + (hi ? '+' : ''), m => m.v = MODELS.kit(k, t, hi).v) : null;
   // The spoilers for a car from none to the highest; the one it came with (0) goes in where its height belongs
   const byHeight = k => { const top = t => { const v = MODELS.spoiler(k, t).v; let y = 0; for (let i = 1; i < v.length; i += 14) y = Math.max(y, v[i]); return y; }, o = [2, 3, 4, 5], n = o.filter(t => top(t) < size[k].rise).length; o.splice(n, 0, 0); return [1, ...o]; };
   // Patterns on the paint, drawn by the renderer from where a point is on the car. A pattern in the colour of the car itself would not show, so it turns black or white
+  // Neon under the car: a light on the ground all the way round. k: how strong. It goes on with the street lights and is off by day
+  const NEON = [['None'], ['White', '#e8eeff'], ['Red', '#ff2a2a'], ['Orange', '#ff7a1c'], ['Green', '#35f05a'], ['Blue', '#2a7bff'], ['Purple', '#9a3cff'], ['Pink', '#ff3fae']].map(([name, hex], i) => ({ name, hex, price: i ? 600 : 0 }));
+  const neon = (i, k) => cached('neon' + i + '/' + k, m => { const c = [1, 3, 5].map(q => (parseInt(NEON[i].hex.substr(q, 2), 16) / 255) ** 1.5), g = (x, z, rx, rz, a) => m.glow(x, 0, z, rx, rz, c, a * k); if (k < 1) { g(0, 0, 2.3, 3.9, 1.5); g(0, 0, 1.7, 2.7, 1.2); return; } /* on the road: one soft light that fades out */ g(0, 0, 1.75, 2.6, .8); for (const s of [-1, 1]) { g(0, s * 1.12, 1.3, .95, 1.5); g(s * 1.02, 0, .5, 1.5, 1.1); } });
+  const neonAt = (k, i, x, y, z, h, k2 = .1) => ({ buf: neon(i, k2), m: GFX.model(x, y, z, h, 0, 0, size[k].L / 2 * SC, 1, size[k].wz * SC) });
   const LIVERIES = [{ name: 'None', price: 0 }, { name: 'Twin stripes', price: 400 }, { name: 'Offset stripe', price: 400 }, { name: 'Side stripes', price: 500 }, { name: 'Two-tone', price: 700 }, { name: 'Slash', price: 700 }, { name: 'Checkers', price: 800 }];
   const contrast = p => p === 4 || p === 1 ? 7 : 4, second = (paint, col) => col == null || col === paint ? contrast(paint) : col;
   const livery = (k, t, paint, col) => { if (!t) return null; const s = MODELS.SPEC[k]; return { a: [t, s.L / 2, s.W / 2, s.sh], c: GFX.hex(paints[second(paint, col)]) }; };
@@ -97,5 +106,5 @@ const CARS = (() => {
     for (let i = 0; i < v.length; i++) mesh.v.push(v[i]);
     return mesh;
   }
-  return { SPOILERS, spoiler, byHeight, LIVERIES, livery, second, list, BEST, forSale, paints, PAINT, RIMS, rims, show, fetch, ready, rimMesh: rim, buf, props, init, bake, SC };
+  return { KITS, kit, NEON, neonAt, SPOILERS, spoiler, byHeight, LIVERIES, livery, second, list, BEST, forSale, paints, PAINT, RIMS, rims, show, fetch, ready, rimMesh: rim, buf, props, init, bake, SC };
 })();
