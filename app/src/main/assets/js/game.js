@@ -119,8 +119,8 @@ function endRace(win) {
   G.mode = 'drive'; const q = W.pathAt(R.P, R.P.len - 6); const back = () => { if (dist(p, q) > 25) { p.x = q.x; p.z = q.z; p.h = q.h; } p.vx = p.vz = 0; p.y = 0; snapCam(); };
   if (win) {
     let pay = R.D.prize; const first = !S.done[id]; if (!first && id !== 'pink') pay = Math.round(pay * .5); S.money += pay; S.done[id] = (S.done[id] || 0) + 1; G.save();
-    back(); UI.result('You won', [['Prize', money(pay)], ['Time', fmt(R.t)]]);
-  } else { let l = [['Position', R.pos + ' of ' + (R.opp.length + 1)]]; if (id === 'pink') { S.money = Math.max(0, S.money - STAKE); l.push(['Lost stake', money(STAKE)]); G.save(); } back(); UI.result('Not this time', l); }
+    back(); UI.result({ car: myCar(), title: 'You won', rows: [['Prize', money(pay)], ['Time', fmt(R.t)]] });
+  } else { let l = [['Position', R.pos + ' of ' + (R.opp.length + 1)]]; if (id === 'pink') { S.money = Math.max(0, S.money - STAKE); l.push(['Lost stake', money(STAKE)]); G.save(); } back(); UI.result({ car: myCar(), title: 'Not this time', rows: l, lost: 1 }); }
 }
 const fmt = t => Math.floor(t / 60) + ':' + (t % 60 < 10 ? '0' : '') + (t % 60).toFixed(1);
 // Jobs --------------------------------------------------------------------------
@@ -135,15 +135,15 @@ const OFFER = {
 };
 const JOBS = {
   fetch(o) { G.mission = { type: 'delivery', fetch: o, title: 'Get the ' + cname(o.car), sub: "It's at City Motors", target: { ...W.loc.garage } }; UI.toast(G.mission.title, G.mission.sub); }, // first to the garage in your own car
-  delivery(o = OFFER.delivery()) { const { t, d, car } = o; park(); G.p = mkCar(car, o.paint, W.loc.garage.x, W.loc.garage.z, W.loc.garage.h); snapCam(); G.mission = { type: 'delivery', title: 'Deliver the ' + cname(car), sub: 'Bring it to ' + t.name + '. No scratches.', target: t, time: d / 14 + 25, t0: d / 14 + 25, base: o.base }; UI.toast(G.mission.title, G.mission.sub); },
+  delivery(o = OFFER.delivery()) { const { t, d, car } = o; park(); G.p = mkCar(car, o.paint, W.loc.garage.x, W.loc.garage.z, W.loc.garage.h); snapCam(); G.mission = { type: 'delivery', car, paint: o.paint, title: 'Deliver the ' + cname(car), sub: 'Bring it to ' + t.name, target: t, time: d / 14 + 25, t0: d / 14 + 25, base: o.base }; UI.toast(G.mission.title, G.mission.sub); },
   pickup(o = OFFER.pickup()) { const { t, d, car, paint } = o; G.mission = { type: 'pickup', phase: 0, car, paint, title: 'Pick up a ' + cname(car), sub: "It's parked on " + t.name, target: t, d, base: o.base }; G.wrecks = [ghost(car, paint, t.x, t.z, 0)]; UI.toast(G.mission.title, G.mission.sub); },
-  locate(o = OFFER.locate()) { const { t, car } = o, an = Math.random() * 6.28, r = 45 * Math.random(); G.mission = { type: 'locate', car, title: 'Find the lost ' + cname(car), sub: 'Last seen off the road near ' + t.name, target: null, hide: t, zone: { x: t.x + Math.cos(an) * r, z: t.z + Math.sin(an) * r, r: 85 }, base: o.base, beep: 0 }; G.wrecks = [ghost(car, o.paint, t.x, t.z, t.h)]; UI.toast(G.mission.title, G.mission.sub); G.waypoint = null; },
+  locate(o = OFFER.locate()) { const { t, car } = o, an = Math.random() * 6.28, r = 75 * Math.random(); G.mission = { type: 'locate', car, paint: o.paint, title: 'Find the ' + cname(car), sub: 'Last seen near ' + t.name, target: null, hide: t, zone: { x: t.x + Math.cos(an) * r, z: t.z + Math.sin(an) * r, r: 125 }, base: o.base, beep: 0 }; G.wrecks = [ghost(car, o.paint, t.x, t.z, t.h)]; UI.toast(G.mission.title, G.mission.sub); G.waypoint = null; },
 };
 // Henry at City Motors writes now and then while you drive around without a job. Unanswered jobs go away after a while.
 const HENRY = {
   delivery: [(c, s) => `A customer wants the ${c} back today. It's here at City Motors. No scratches, please.`, (c, s) => `The ${c} is ready. Can you drive it over to ${s}? The owner is waiting.`, (c, s) => `I have a ${c} here that needs to go to ${s}. Take good care of it.`],
   pickup: [(c, s) => `There's a ${c} parked on ${s}. Can you bring it here to me?`, (c, s) => `I just bought a ${c}. It's on ${s}. Drive it to City Motors for me.`],
-  locate: [(c, s) => `Someone lost a ${c} near ${s}. Find it and the money is yours.`, (c, s) => `A ${c} is missing. It was last seen near ${s}. It's clamped, so bring some patience.`],
+  locate: [(c, s) => `Someone lost a ${c} near ${s}. Find it and bring it to me.`, (c, s) => `A ${c} is missing. It was last seen near ${s}. It's locked, so I'll send you the code.`],
 };
 function say(text, more) { const C = G.S.chat || (G.S.chat = []); C.push({ text, t: DAY.text(G.S.time), ...more }); if (C.length > 24) C.shift(); }
 function offerJob(type) {
@@ -168,15 +168,20 @@ function fillUp() { // you pay for what goes in, and get as much as you have mon
 }
 function stepFill(dt) { const o = G.p.own; G.inp.gas = 0; G.p.vx *= .8; G.p.vz *= .8; G.p.w = 0; o.gas = Math.min(G.fill.to, tank(o) + dt * .55); if (o.gas >= G.fill.to) { G.fill = null; SND.fx('cash'); G.save(); } }
 function park() { if (G.p.own) G.p.own.cond = G.p.cond; }
-function finishJob(pay, rows, own, then) { const S = G.S; pay = Math.round(pay / 10) * 10; S.money += pay; S.jobs++; S.done[G.mission.type] = (S.done[G.mission.type] || 0) + 1; G.mission = null; G.wrecks = []; if (own) { const o = own === true ? { x: G.p.x, z: G.p.z, h: G.p.h } : own; G.p = ownCar(o.x, o.z, o.h); snapCam(); } G.save(); say(any(['Nice work. ', 'Perfect. ', 'Thanks. ']) + money(pay) + ' is yours.'); G.save(); SND.fx('cash'); UI.result('Job done', [...rows, ['Paid', money(pay)]], then); }
-function failJob(why) { const M = G.mission; G.mission = null; G.wrecks = []; if (!G.p.own) { G.p = ownCar(G.p.x, G.p.z, G.p.h); } G.waypoint = null; say(/wreck/.test(why) ? 'You wrecked it? Then there is no money.' : "Never mind, I'll find someone else."); SND.fx('lose'); UI.result('Job lost', [['Reason', why]]); }
+const jobCar = M => { const o = M.fetch || M; return { k: o.car, paint: o.paint }; }, myCar = () => { const { k, paint, rim, livery, lcol, spoiler } = G.S.cars[G.S.cur]; return { k, paint, rim: rim || 0, livery: livery || 0, lcol, spoiler: spoiler || 0 }; };
+function finishJob(pay, rows, own, then) { const S = G.S, car = jobCar(G.mission); pay = Math.round(pay / 10) * 10; S.money += pay; S.jobs++; { const k = G.mission.kind || G.mission.type; S.done[k] = (S.done[k] || 0) + 1; } G.mission = null; G.wrecks = []; if (own) { const o = own === true ? { x: G.p.x, z: G.p.z, h: G.p.h } : own; G.p = ownCar(o.x, o.z, o.h); snapCam(); } G.save(); say(any(['Nice work. ', 'Perfect. ', 'Thanks. ']) + money(pay) + ' is yours.'); G.save(); SND.fx('cash'); UI.result({ car, title: 'Job done', rows: [...rows, ['Paid', money(pay)]] }, then); }
+function failJob(why) { const M = G.mission; G.mission = null; G.wrecks = []; if (!G.p.own) { G.p = ownCar(G.p.x, G.p.z, G.p.h); } G.waypoint = null; say(/wreck/.test(why) ? 'You wrecked it? Then there is no money.' : "Never mind, I'll find someone else."); SND.fx('lose'); UI.result({ car: jobCar(M), title: 'Job lost', rows: [['Reason', why]], lost: 1 }); }
+// You get into the car you were sent for. Now it has to go to City Motors
+function takeCar(M, x, z, h) {
+  park(); M.phase = 1; M.target = { ...W.loc.garage }; M.time = M.t0 = M.d / 13 + 26; M.title = 'Drive it to the garage'; M.sub = 'Keep it clean'; G.wrecks = []; G.p = mkCar(M.car, M.paint, x, z, h); snapCam(); G.route = G.lane = null; UI.toast(M.title, M.sub); SND.fx('gate');
+}
 function stepMission(dt) {
   const M = G.mission, p = G.p; if (!M) return;
-  if (M.time !== undefined) { M.time -= dt; if (M.time < -25) return failJob('The customer gave up waiting'); }
+  if (M.time !== undefined) { M.time -= dt; if (M.time < -25) return failJob('Too late'); }
   if (!p.own && p.cond < 25) return failJob('The car is wrecked');
   if (M.type === 'locate') { const d = dist(p, M.hide); M.sig = clamp(5 - Math.floor(d / 24), 0, 5); M.beep -= dt; if (M.sig > 0 && M.beep < 0) { SND.fx('beep'); M.beep = 1.5 - M.sig * .25; } return; }
   if (M.target && !bringing() && dist(p, M.target) < 9 && speed(p) < 3.5) {
-    if (M.type === 'pickup' && !M.phase) { park(); const g = M; M.phase = 1; M.target = { ...W.loc.garage }; M.time = M.t0 = M.d / 13 + 26; M.title = 'Drive it to the garage'; M.sub = 'Keep it clean'; G.wrecks = []; const n = W.nearestEdge(p.x, p.z), h = Math.cos(n.h - p.h) > 0 ? n.h : n.h + Math.PI; G.p = mkCar(g.car, g.paint, p.x, p.z, h); snapCam(); UI.toast(M.title, M.sub); SND.fx('gate'); return; }
+    if (M.type === 'pickup' && !M.phase) { const n = W.nearestEdge(p.x, p.z); takeCar(M, p.x, p.z, Math.cos(n.h - p.h) > 0 ? n.h : n.h + Math.PI); return; }
     payJob(true);
   }
 }
@@ -204,7 +209,7 @@ function markers() {
 }
 function context() {
   const p = G.p; if (G.mode === 'race') return G.race.go && !G.race.over && p.offTrack > 24 ? { t: 'Back to track', f: resetToTrack } : null; if (G.mode !== 'drive') return null; const M = G.mission;
-  if (M && M.type === 'locate' && dist(p, M.hide) < 9) return { t: 'Free the car', f: () => UI.bolts(ok => { if (ok) { finishJob(M.base + 300 * (ok > 14 ? 1 : ok / 14), [['Found', CARS.list[M.car].name], ['Clamp removed', ok > 14 ? 'Fast' : 'Slow']], false); } }) };
+  if (M && M.type === 'locate' && dist(p, M.hide) < 9) return { t: 'Unlock the car', f: () => { if (!M.lock) { M.lock = { code: String(1000 + Math.floor(Math.random() * 9000)) }; say('The code is ' + M.lock.code); } UI.keypad(M.lock, jobCar(M), left => { M.base += Math.round(300 * Math.min(1, left * 2)); M.d = roadLen(M.hide); M.zone = null; M.kind = 'locate'; M.type = 'pickup'; takeCar(M, M.hide.x, M.hide.z, M.hide.h); }); } }; // from here on it is a car to bring back, like any pickup
   if (p.own && !G.fill && tank(p.own) < .98 && G.S.money > 0 && speed(p) < 6 && pump()) return { t: 'Fill up, ' + '$' + Math.min(gasPrice(p.own), G.S.money), f: fillUp };
   if (M || speed(p) > 9) return null; for (const m of markers()) if (dist(p, m) < 10) return { r1: { t: 'Join race', f: () => UI.race('r1') }, r2: { t: 'Join race', f: () => UI.race('r2') }, r3: { t: 'Join race', f: () => UI.race('r3') }, r4: { t: 'Join race', f: () => UI.race('r4') }, pink: { t: 'Stake race', f: () => UI.race('pink') }, sale: { t: 'See this home', f: () => UI.homes(m.home) } }[m.k]; return null;
 }
@@ -233,7 +238,7 @@ function garageDoor(dt) {
 }
 function scene(C) { G.cut = { t: 0, s: 0, ...C }; G.mode = 'cut'; G.route = G.lane = null; G.p.w = G.p.lean = G.p.roll = G.p.pitch = 0; UI.scene(true); }
 function arrive() { // what waits behind the door
-  if (!atShop()) { G.S.at = site.home; return UI.home(); } if (!bringing()) return UI.garage(); if (G.mission.fetch) { JOBS.delivery(G.mission.fetch); UI.hush(); return driveOut(W.loc.shop); } const e = site.at(0, 7); payJob({ x: e.x, z: e.z, h: site.a + Math.PI / 2 }, () => UI.fade(() => driveOut(W.loc.shop)));
+  if (!atShop()) { G.S.at = site.home; return UI.home(); } if (!bringing()) return UI.garage(); if (G.mission.fetch) { JOBS.delivery(G.mission.fetch); UI.hush(); return driveOut(W.loc.shop); } const e = site.at(0, 7); payJob({ x: e.x, z: e.z, h: site.a + Math.PI / 2 }, () => driveOut(W.loc.shop));
 }
 function driveIn() {
   const p = G.p, Y = site, q = inYard(p); if (G.cut || Math.abs(q.a) > 1.4 || q.v < -4) { G.mode = 'cut'; return UI.fade(arrive); }
