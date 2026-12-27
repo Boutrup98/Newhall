@@ -89,6 +89,9 @@ const GFX = (() => {
     if(m==12){ vec3 N=normalize(vN), V=normalize(eye-vW), e=env(reflect(-V,N)); float fr=.07+.93*pow(1.-max(dot(N,V),0.),5.), a=clamp(.34+fr,0.,1.); o=vec4((vec3(.004,.006,.008)*.34+e*fr*1.5)/a,a); return; }
     #endif
     if(m==6){ float r=length(vU); if(r>1.) discard; float a=pow(1.-r,2.)*vD.x*emis; o=vec4(col*a*.55,0.); return; }
+    if(m==22){ // one headlight on the road: white and narrow at the lamp, then wider, warmer and softer
+      float t=clamp(vU.x*.5+.5,0.,1.), w=.075+.5*t, q=vU.y/w, a=exp(-q*q*2.2)*(1.-t)*(1.-t)*(.26+.34*exp(-t*6.)); vec2 h=vec2((t-.085)*7.,vU.y*4.2); a*=smoothstep(0.,.09,t); float hot=exp(-dot(h,h)*8.)*1.1; a+=exp(-q*q*7.)*exp(-t*5.)*.35; a*=smoothstep(1.,.6,abs(vU.y));
+      o=vec4((mix(vec3(1.,.96,.86),vec3(1.,.88,.64),smoothstep(0.,.7,t))*a+hot)*vD.x*emis,0.); return; }
     if(m==16){ o=vec4(vC.rgb*vU.x,vD.x); return; } // flat colour, vU.x is the brightness
     if(m==9){ float r=length(vU); if(r>1.) discard; if(vC.r>.95&&vC.b<.3){ o=vec4(vec3(6.,2.6,.7)*(1.-r),vD.x); return; } o=vec4(col*(.08+skyC.b*.6)+lampC*.05,vD.x*.4*(1.-r*r)); return; }
     if(m==14){ float r=length(vU); if(r>1.) discard; o=vec4(0.,0.,0.,vD.x*(1.-r*r)); return; }
@@ -171,7 +174,7 @@ const GFX = (() => {
     #ifdef ITEM
     for(int i=0;i<6;i++){ vec3 l=lamps[i]-vW; float d2=dot(l,l); l/=sqrt(d2); float at=26./(d2+9.); c+=col*lampC*at*(max(dot(N,l),0.)*.9+.1); sp+=lampC*at*pow(max(dot(N,normalize(l+V)),0.),90.)*3.; }
     #endif
-    if(headP.w>0.){ vec3 l=headP.xyz-vW; float d2=dot(l,l); l/=sqrt(d2); float cone=smoothstep(.80,.97,dot(-l,headD)); float k=headP.w*cone*46./(d2+14.)*(m==8||m==4?.55+.45*max(dot(N,l),0.):max(dot(N,l),0.)); c+=(col+.012)*vec3(1.,.92,.78)*k; }
+    if(headP.w>0.){ vec3 l=headP.xyz-vW; float d2=dot(l,l); l/=sqrt(d2); float cone=smoothstep(.80,.97,dot(-l,headD)); float al=max(dot(vW-headP.xyz,headD),0.), lt=abs(dot(vW.xz-headP.xz,vec2(-headD.z,headD.x))), wd=.3+al*.11; float two=exp(-pow((lt-.66)/wd,2.)); /* two lamps, which become one light further away */ float k=headP.w*cone*mix(two,1.,smoothstep(7.,20.,al))*34./(d2+16.)*(m==8||m==4?.55+.45*max(dot(N,l),0.):max(dot(N,l),0.)); c+=(col+.012)*vec3(1.,.94,.82)*k; }
     #endif
     #ifndef GROUND
     vec3 H=normalize(V+sunD); float ndh=max(dot(N,H),0.);
@@ -257,6 +260,7 @@ const GFX = (() => {
     glow(cx, y, cz, rx, rz, col, k) {
       return this.quad([cx - rx, y, cz + rz], [cx + rx, y, cz + rz], [cx + rx, y, cz - rz], [cx - rx, y, cz - rz], col, 6, [[-1, -1], [1, -1], [1, 1], [-1, 1]], [k, 0]);
     }
+    beam(x0, x1, z, w, y, k) { return this.quad([x0, y, z + w], [x1, y, z + w], [x1, y, z - w], [x0, y, z - w], [1, 1, 1], 22, [[-1, 1], [1, 1], [1, -1], [-1, -1]], [k, 0]); } // a headlight
     build() { const b = new Buf(this.v); this.v = []; return b; }
   }
   // 14 numbers per vertex packed into 36 bytes

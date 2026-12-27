@@ -55,6 +55,7 @@ const CARS = (() => {
   const NEON = [['None'], ['White', '#e8eeff'], ['Red', '#ff2a2a'], ['Orange', '#ff7a1c'], ['Green', '#35f05a'], ['Blue', '#2a7bff'], ['Purple', '#9a3cff'], ['Pink', '#ff3fae']].map(([name, hex], i) => ({ name, hex, price: i ? 600 : 0 }));
   const neon = (i, k) => cached('neon' + i + '/' + k, m => { const c = [1, 3, 5].map(q => (parseInt(NEON[i].hex.substr(q, 2), 16) / 255) ** 1.5), g = (x, z, rx, rz, a) => m.glow(x, 0, z, rx, rz, c, a * k); if (k < 1) { g(0, 0, 2.3, 3.9, 1.5); g(0, 0, 1.7, 2.7, 1.2); return; } /* on the road: one soft light that fades out */ g(0, 0, 1.75, 2.6, .8); for (const s of [-1, 1]) { g(0, s * 1.12, 1.3, .95, 1.5); g(s * 1.02, 0, .5, 1.5, 1.1); } });
   const neonAt = (k, i, x, y, z, h, k2 = .1) => ({ buf: neon(i, k2), m: GFX.model(x, y, z, h, 0, 0, size[k].L / 2 * SC, 1, size[k].wz * SC) });
+  const coneAt = (k, x, z, h) => ({ buf: props.cone, m: GFX.model(x, 0, z, h, 0, 0, size[k].L / 2 * SC, 1, size[k].W / 2 * SC) }); // headlights and tail lights
   const LIVERIES = [{ name: 'None', price: 0 }, { name: 'Twin stripes', price: 400 }, { name: 'Offset stripe', price: 400 }, { name: 'Side stripes', price: 500 }, { name: 'Two-tone', price: 700 }, { name: 'Slash', price: 700 }, { name: 'Checkers', price: 800 }];
   const contrast = p => p === 4 || p === 1 ? 7 : 4, second = (paint, col) => col == null || col === paint ? contrast(paint) : col;
   const livery = (k, t, paint, col) => { if (!t) return null; const s = MODELS.SPEC[k]; return { a: [t, s.L / 2, s.W / 2, s.sh], c: GFX.hex(paints[second(paint, col)]) }; };
@@ -89,16 +90,17 @@ const CARS = (() => {
     props.nos = mk(m => { const T = (x, y0, y1, r0, r1, col, mt = 4, n = 20) => { const G2 = []; for (let k = 0; k <= n; k++) { const a = -k / n * 6.2832; G2.push([[x + Math.cos(a) * r0, y0, Math.sin(a) * r0], [x + Math.cos(a) * r1, y1, Math.sin(a) * r1]]); } m.grid(G2, () => [col, mt]); }; for (const x of [-.32, .32]) { T(x, 0, 1.0, .24, .24, 0x1f6fd0); T(x, .38, .72, .245, .245, 0xf1f2f4); T(x, 1.0, 1.1, .24, .19, 0x1f6fd0); T(x, 1.1, 1.17, .19, .07, 0x1f6fd0); T(x, 1.17, 1.32, .07, .07, 0xb9bec6); T(x, 1.32, 1.321, .07, .001, 0xb9bec6); m.box(x, 1.2, .1, .07, .07, .16, 0xb9bec6); m.box(x, 1.32, 0, .2, .04, .06, 0x23262b); } });
     props.tools = mk(m => { m.box(0, 0, 0, 1.15, .42, .55, 0x8a0f0a); m.box(0, .42, 0, 1.2, .06, .6, 0x5c0a07); m.box(0, .48, 0, .6, .12, .05, 0x2a2c30); m.box(0, .58, 0, .62, .05, .08, 0x2a2c30); for (const x of [-.35, .35]) m.box(x, .26, .29, .16, .12, .04, 0x8a9096); m.box(-.2, 0, .55, .9, .05, .1, 0x7d8389); m.box(.3, 0, .55, .2, .06, .22, 0x7d8389); m.box(-.68, 0, .55, .18, .06, .2, 0x7d8389); });
     CARS.at = k => { const z = size[k]; return { wx: z.wx * SC, wz: z.wz * SC, hood: z.hood * SC, half: z.L / 2 * SC, high: z.high }; }; // where wheels and bonnet are
-    props.pillar = mk(m => m.box(0, 0, 0, .7, 7, .7, 0xffffff, 2));
+    props.pillar = mk(m => { m.box(0, 0, 0, .56, 6.6, .56, 0xf4f3ee, 0); m.box(0, 0, 0, .95, .22, .95, 0x55585e, 0); }); // the finish: two white posts, an orange bar on top (beam) and a line on the road
+    props.line = mk(m => m.flat(-.3, .3, -1, 1, .07, 0xf4f3ee, 0));
     // what carries the accent colour: the marker arrow, the turntable and the race gates
     CARS.accent = (hex, HOT) => {
       props.disc = mk(m => m.glow(0, .25, 0, 1, 1, [16, 8, 0].map(s => (hex >> s & 255) / 255), .9));
       props.arrow = mk(m => { m.fr(-1.1, 1.1, -1.1, 1.1, 1.8, -1.1, 1.1, -1.1, 1.1, 1.81, hex, 2); m.fr(-.05, .05, -.05, .05, 0, -1.1, 1.1, -1.1, 1.1, 1.8, hex, 2); });
       props.table = mk(m => { ring(m, 0, 3.7, 0, 6.2832, 0, 0x2c2e33); rim2(m, 3.7, -.22, 0, 0x1a1b1f); rim2(m, 3.71, -.09, -.05, HOT, 2); ring(m, 3.33, 3.39, 0, 6.2832, .012, 0x54575e); for (const o of [0, 3.1416]) for (const [a, b] of [[0, 1.25], [1.35, 1.5], [1.6, 1.66]]) ring(m, 3.29, 3.42, a + o, b + o, .02, o ? HOT : 0xffffff, 2); for (let i = 0; i < 48; i++) ring(m, 3.55, 3.64, i * .1309, i * .1309 + .018, .012, 0x6a6d74); });
-      props.beam = mk(m => m.box(0, 7, 0, .5, 1, 16, hex, 2));
+      const soft = [16, 8, 0].reduce((n, q) => n | Math.round((hex >> q & 255) * .58) << q, 0); props.beam = mk(m => m.box(0, 6.6, 0, .7, .9, 2, hex, 2)); props.beamN = mk(m => m.box(0, 6.6, 0, .7, .9, 2, soft, 2)); /* darker at night, when it shines */
     };
     CARS.accent(0xff6a2b, [1, .14, .02]);
-    const cone = new GFX.Mesh(); cone.glow(7, .24, 0, 6.5, 2.8, [1, .85, .5], .55); cone.glow(-3, .24, 0, 1.3, 1.1, [1, .05, .05], .22); props.cone = cone.build();
+    const cone = new GFX.Mesh(); for (const z of [-.66, .66]) cone.beam(.76, 3.9, z, 2, .24, 1); cone.glow(-1.35, .24, 0, .6, 1.2, [1, .05, .05], .22); props.cone = cone.build(); // measured in half cars, see coneAt
     const blob = new GFX.Mesh(); blob.quad([-2.75, .22, 1.35], [2.75, .22, 1.35], [2.75, .22, -1.35], [-2.75, .22, -1.35], 0, 14, [[-1, -1], [1, -1], [1, 1], [-1, 1]], [.85, 0]); props.blob = blob.build();
   }
   // transform a body into world space for static parked cars
@@ -109,5 +111,5 @@ const CARS = (() => {
     for (let i = 0; i < v.length; i++) mesh.v.push(v[i]);
     return mesh;
   }
-  return { dress, undress, KITS, kit, NEON, neonAt, SPOILERS, spoiler, byHeight, LIVERIES, livery, second, list, BEST, forSale, paints, PAINT, RIMS, rims, show, fetch, ready, rimMesh: rim, buf, props, init, bake, SC };
+  return { coneAt, dress, undress, KITS, kit, NEON, neonAt, SPOILERS, spoiler, byHeight, LIVERIES, livery, second, list, BEST, forSale, paints, PAINT, RIMS, rims, show, fetch, ready, rimMesh: rim, buf, props, init, bake, SC };
 })();

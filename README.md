@@ -17,6 +17,7 @@ Open-city driving game for Android: explore Newhall (city, port, suburbs and far
 - Social, the app with your followers, is in `js/game.js` (`FANS`, `gain`, `post`, `takePhoto`) and `grid()` in `js/ui.js`. `S.fans` in a save is the number of followers and `S.posts` the 12 latest posts. The photos are kept beside the save as `newhall.pic.<id>`.
 - Body kits are in `kit()` in `js/models.js`: they follow the outline of each car, and `pipes()` finds the exhausts so that the rear lip has openings for them. Neon is `neon()` in `js/cars.js`. In a save, a car has `kit` and `neon`.
 - Races are in `RACES` in `js/game.js`. A route goes through the junctions in `way`, and a road straight to the next point wins over a shortcut. Each rival has its own look there; `CARS.dress()` builds it as one light mesh.
+- The rivals follow `racingLine()` at the speeds of `lineSpeed()`, and after the finish each one parks at its own place (`parkRival`). `driveTime()` uses the same line to work out how long a job may take. Drifting is `slide` in `stepCar`, with `tyreMarks()` behind the car.
 - Kit writes about high stakes races (`KIT`, `offerBet`, `ROLLERS` in `js/game.js`): you pay a stake and the winner gets three times as much. The levels in Settings are in `LEVELS`.
 - Notifications: `js/notes.js` plans up to three messages when you leave the game, and `Notes.java` shows them on the phone (alarms, no server). `window.Phone` in `MainActivity.java` is the link between the two; a browser does not have it.
 
