@@ -14,6 +14,7 @@ Open-city driving game for Android: explore Newhall (city, port, suburbs and far
 - `js/map.js` coast (with the quay and piers), river, areas and the road network; change roads here
 - `js/gl.js` renderer (night lighting, wet roads; `style` holds the mood settings), `js/world.js` streets, buildings and scenery, `js/cars.js` the car list (prices, performance, dealers) and props
 - `js/homes.js` the eight homes: price, place, parking spaces, what they look like outside and where to tap in the room. `S.homes` in a save are the homes you own. You buy them in the Homes app on the car screen
+- Social, the app with your followers, is in `js/game.js` (`FANS`, `gain`, `post`, `takePhoto`) and `grid()` in `js/ui.js`. `S.fans` in a save is the number of followers and `S.posts` the 12 latest posts. The photos are kept beside the save as `newhall.pic.<id>`.
 
 Gas: `gas` on each car in a save is how full its tank is (0 to 1). The stations are `W.loc.gas`, drawn by `gasStation()` in world.js; how fast a tank empties and what it costs is under "Gas" in game.js.
 

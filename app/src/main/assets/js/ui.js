@@ -65,7 +65,7 @@ const UI = (() => {
   const ray = [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4, c = Math.cos(a), s = Math.sin(a), n = v => v.toFixed(1); return `M${n(12 + c * 7.6)} ${n(12 + s * 7.6)}L${n(12 + c * 10)} ${n(12 + s * 10)}`; }).join(''), CLOUD = 'M7 15a4.5 4.5 0 0 1 .4-9 5.5 5.5 0 0 1 10.5 1.6A3.8 3.8 0 0 1 17.5 15z';
   const sky = n => { const k = n.toLowerCase(), g = /rain/.test(k) ? `<path d="${CLOUD}"/><path class="l" d="M8 18l-1 3M12.5 18l-1 3M17 18l-1 3"/>` : /cloud|overcast/.test(k) ? `<path d="${CLOUD}" transform="translate(0 2)"/>` : /clear/.test(k) ? '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>' : `<circle cx="12" cy="12" r="4.6"/><path class="l" d="${ray}"/>`; return `<svg viewBox="0 0 24 24" aria-hidden="true">${g}</svg>${esc(n)}`; };
   const signal = () => { const d = Math.hypot(G.p.x - 2000, G.p.z - 1350), n = d < 700 ? 4 : d < 1050 ? 3 : d < 1450 ? 2 : 1; return `<svg class="sig" viewBox="0 0 22 16" role="img" aria-label="Signal ${n} of 4">${[0, 1, 2, 3].map(i => `<rect x="${i * 6}" y="${(11 - i * 3.6).toFixed(1)}" width="4" height="${(5 + i * 3.6).toFixed(1)}" rx="1"${i < n ? '' : ' opacity=".28"'}/>`).join('')}</svg>`; };
-  const VERSION = '0.26'; // the same as versionName in app/build.gradle
+  const VERSION = '0.27'; // the same as versionName in app/build.gradle
   const status = () => `${AUTO.avg ? Math.round(1 / AUTO.avg) + ' frames per second, g' : 'G'}raphics ${['low', 'medium', 'high'][GFX.getTier()]} ${Math.round(GFX.getQuality() * 100)}%, version ${VERSION}`;
   const GEAR = '<circle class="l" cx="12" cy="12" r="5"/><path class="l" d="' + [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = (i + .5) * Math.PI / 4, c = Math.cos(a), s = Math.sin(a), n = v => v.toFixed(1); return `M${n(12 + c * 5.4)} ${n(12 + s * 5.4)}L${n(12 + c * 9)} ${n(12 + s * 9)}`; }).join('') + '"/>';
   const topBar = (shut, app, gps = 1) => `${app ? '<button class="round" id="bk" aria-label="Back to the car screen"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M15 9H3M8 4L3 9l5 5"/></svg></button>' : ''}<div id="tb"><div><b>${DAY.text(G.S.time)}</b><span>${sky(WX.name(G.S.time))}</span></div>${gps ? `<span>GPS${signal()}</span>` : ''}</div>${shut ? `<button class="round" id="x" aria-label="${shut}"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3l12 12M15 3L3 15"/></svg></button>` : ''}`;
@@ -171,7 +171,7 @@ const UI = (() => {
       } else {
         const { k, paint } = sale(sel), q = CARS.list[k], pr = q.price; for (const d of [1, -1]) CARS.fetch(sale((sel + d + SALE.length) % SALE.length).k, true); CARS.fetch(k); // the neighbours are built ahead
         const room = spaces() - S.cars.length, full = room < 1; page(q.name, full ? 'Parking full' : `${S.cars.length} of ${spaces()} parked`, `<div id="stats">${bars(q)}${btn('go', own(k) ? 'Owned' : full ? 'No parking space' : 'Buy, ' + money(pr), 0, own(k) || full || S.money < pr)}</div>`, SALE.length, {});
-        on('go', () => { if (S.money < pr || own(k) || full) return; S.money -= pr; const n = { k, paint, cond: 100 }; S.cars.push(n); S.cur = S.cars.length - 1; re(); api.garage(tab, sel); });
+        on('go', () => { if (S.money < pr || own(k) || full) return; S.money -= pr; const n = { k, paint, cond: 100 }; S.cars.push(n); S.cur = S.cars.length - 1; post('New car, ' + CARS.list[k].name, gain(80)); re(); api.garage(tab, sel); });
       }
     },
     // A home: couch to sleep, computer for the cars, door to the street. The picture follows the time and the weather
@@ -196,7 +196,7 @@ const UI = (() => {
     },
     race(id) {
       const D = RACES[id], S = G.S, P = W.path(D.way, D.laps || 1), again = S.done[id] && id !== 'pink', kv = (a, b) => `<div class="kv"><span>${a}</span><span>${b}</span></div>`;
-      open('<canvas id="map"></canvas>' + purse() + side('', D.name, '', `<div class="list">${kv('Distance', (P.len / 1000).toFixed(1) + ' km')}${kv('Rivals', D.opp.length)}${id === 'pink' ? kv('Stake', money(STAKE)) : ''}${kv('Prize', money(D.prize * (again ? .5 : 1)))}${kv('Your car', CARS.list[S.cars[S.cur].k].name)}</div>`, btn('go', 'Race', 0, id === 'pink' && S.money < STAKE) + btn('x', 'Not now', 1)), 'map card');
+      open('<canvas id="map"></canvas>' + purse() + side('', D.name, '', `<div class="list">${kv('Distance', (P.len / 1000).toFixed(1) + ' km')}${kv('Rivals', D.opp.length)}${id === 'pink' ? kv('Stake', money(STAKE)) : ''}${kv('Prize', money(Math.round(D.prize * boost() * (again ? .5 : 1) / 10) * 10))}${kv('Your car', CARS.list[S.cars[S.cur].k].name)}</div>`, btn('go', 'Race', 0, id === 'pink' && S.money < STAKE) + btn('x', 'Not now', 1)), 'map card');
       const X = P.pts.map(q => q.x), Z = P.pts.map(q => q.z); redraw = () => { const { g, T } = plan($('map'), [Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z)], P.pts), a = T(P.pts[0]), e = T(P.pts[P.pts.length - 1]), r = unit * .75, tag = (q, n) => { g.font = `600 ${unit * 1.4}px "Instrument Sans",sans-serif`; const w = g.measureText(n).width + unit * 2; const x = q[0] + unit * 1.8 + w > innerWidth ? q[0] - unit * 1.8 - w : q[0] + unit * 1.8; g.fillStyle = '#fff'; g.fillRect(x, q[1] - unit * 1.3, w, unit * 2.6); g.fillStyle = '#111315'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(n, x + unit, q[1] + 1); }; if (Math.hypot(a[0] - e[0], a[1] - e[1]) > unit * 4) { place(g, ...e, r); tag(e, 'Finish'); } place(g, ...a, unit * .95, 1); tag(a, 'Start'); }; redraw();
       on('x', close); on('go', () => { park(); begin(id); });
     },
@@ -223,7 +223,7 @@ const UI = (() => {
     },
     // The car's own screen; each app is an icon here
     car() {
-      const apps = [['gps', 'GPS', '<path d="M12 3l7 17-7-4-7 4z"/>', () => api.map(() => api.car())], ['messages', 'Messages', '<path d="M5 3h14a3 3 0 013 3v8a3 3 0 01-3 3h-7l-5 4.500V17H5a3 3 0 01-3-3V6a3 3 0 013-3z"/>', () => api.messages()], ['homes', 'Homes', '<path d="M12 3.500L2.500 11.500H5V20.500H10V15H14V20.500H19V11.500H21.500Z"/>', () => api.homes()], ['settings', 'Settings', GEAR, () => api.settings()]];
+      const apps = [['gps', 'GPS', '<path d="M12 3l7 17-7-4-7 4z"/>', () => api.map(() => api.car())], ['messages', 'Messages', '<path d="M5 3h14a3 3 0 013 3v8a3 3 0 01-3 3h-7l-5 4.500V17H5a3 3 0 01-3-3V6a3 3 0 013-3z"/>', () => api.messages()], ['grid', 'Social', '<path fill-rule="evenodd" d="M9.200 3H12L11.300 7.600H15.600L16.300 3H19.100L18.400 7.600H21.500V10.300H18L17.500 13.700H20.700V16.400H17.100L16.400 21H13.600L14.300 16.400H10L9.300 21H6.500L7.200 16.400H3.500V13.700H7.600L8.100 10.300H4.300V7.600H8.500ZM10.900 10.300L10.400 13.700H14.700L15.200 10.300Z"/>', () => api.grid()], ['homes', 'Homes', '<path d="M12 3.500L2.500 11.500H5V20.500H10V15H14V20.500H19V11.500H21.500Z"/>', () => api.homes()], ['settings', 'Settings', GEAR, () => api.settings()]];
       open(topBar('Close the car screen') + `<div id="apps">${apps.map(([id, n, p]) => `<button id="app-${id}"><i><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>${id === 'messages' && G.S.offer && !G.S.offer.seen ? '<b aria-label="1 new message">1</b>' : ''}</i>${n}</button>`).join('')}</div>`, 'dash', desk ? () => api.home() : null); on('x', leave); for (const a of apps) on('app-' + a[0], a[3]);
     },
     // The homes app: every home in a list, and a large picture of the one you look at. You can buy from anywhere
@@ -237,7 +237,7 @@ const UI = (() => {
         $('hbuy').innerHTML = `<div><b>${H.name}</b><p>${up(H.where)}</p><p><em aria-hidden="true">P</em>${mine ? H.cars.length + ' of your ' + spaces() : H.cars.length} parking spaces</p></div>${G.mission ? '' : btn('where', 'Show on map', 1)}${mine ? here ? btn('go', 'You are here', 0, 1) : G.mission ? btn('go', 'Owned', 0, 1) : btn('go', 'Drive there') : btn('go', 'Buy for ' + money(H.price), 0, poor)}`;
         const route = () => { const Y = W.loc.homes[i]; G.waypoint = { x: Y.x, z: Y.z, name: Y.name }; G.route = W.gps(G.p.x, G.p.z, Y.x, Y.z); G.lane = null; };
         on('where', () => { route(); api.map(() => api.homes(i)); });
-        on('go', () => { if (mine) { route(); return desk ? api.out() : close(); } if (S.money < H.price) return; S.money -= H.price; S.homes.push(i); G.save(); SND.fx('cash'); show(); });
+        on('go', () => { if (mine) { route(); return desk ? api.out() : close(); } if (S.money < H.price) return; S.money -= H.price; S.homes.push(i); post('New home, ' + H.name, gain(200), `img/out-${H.pic}.webp`); G.save(); SND.fx('cash'); show(); });
       };
       HOMES.forEach((_, k) => on('h-' + k, () => { i = k; show(); })); on('outs', () => { inside = false; show(); }); on('ins', () => { inside = true; show(); }); on('bk', () => api.car()); on('x', leave); show(); $('h-' + i).scrollIntoView({ block: 'center' });
     },
@@ -279,6 +279,11 @@ const UI = (() => {
       c.onpointerup = c.onpointercancel = e => { if (!F.delete(e.pointerId)) return; if (F.size) return; if (moved < 9 && e.type === 'pointerup') tap(e.clientX, e.clientY); else paint(1); };
       c.onwheel = e => { e.preventDefault(); const q = at(e.clientX, e.clientY); V.s = clamp(V.s * Math.exp(-e.deltaY * .0015), least(), most); V.x = q.x - (e.clientX - w() / 2) / V.s; V.z = q.z - (e.clientY - h() / 2) / V.s; hold(); soon(); };
       info(); if (G.route) fit([G.p, ...G.route]); else { V.s = h() / 900; hold(); } redraw = () => { hold(); paint(1); }; paint(); on('bk', () => onBack ? onBack() : api.car()); on('x', leave); on('me', () => { V.x = G.p.x; V.z = G.p.z; V.s = Math.max(V.s, h() / 700); hold(); paint(1); });
+    },
+    // Social: your followers, what they do for your pay, and your posts
+    grid() {
+      const S = G.S, i = fanStep(), next = FANS[i + 1], n = S.fans, big = n < 10000 ? n.toLocaleString('en-US') : (Math.floor(n / 100) / 10).toFixed(n < 100000 ? 1 : 0) + 'k', pc = v => '+' + Math.round(v * 100) + '%';
+      open(topBar('Close Social', 1) + `<h2 id="ttl">Social</h2><div id="feed" tabindex="0" aria-label="Your posts"><div class="nums"><div><b>${big}</b><span>followers</span></div><div class="pay"><b>${pc(FANS[i][1])}</b><span>race and job pay</span>${next ? `<small>${pc(next[1])} at ${next[0].toLocaleString('en-US')}</small>` : ''}</div></div>${S.posts.map(q => `<article><i role="img" aria-label="Photo"${picOf(q) ? ` style="background-image:url(${picOf(q)})"` : ''}></i><p><b>${esc(q.t)}</b><span>${q.likes.toLocaleString('en-US')} likes</span></p><em>${signed(q.n)}</em></article>`).join('') || '<p class="none">Win a race to get followers</p>'}</div>`, 'dash', () => api.car()); on('bk', () => api.car()); on('x', leave);
     },
     // The lost car is locked: type the four numbers that Henry sends. lock: { code, left }, car: what G.show draws; done gets how much of the time was left, 0-1
     keypad(lock, car, done) {
