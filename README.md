@@ -16,6 +16,9 @@ Open-city driving game for Android: explore Newhall (city, port, suburbs and far
 - `js/homes.js` the eight homes: price, place, parking spaces, what they look like outside and where to tap in the room. `S.homes` in a save are the homes you own. You buy them in the Homes app on the car screen
 - Social, the app with your followers, is in `js/game.js` (`FANS`, `gain`, `post`, `takePhoto`) and `grid()` in `js/ui.js`. `S.fans` in a save is the number of followers and `S.posts` the 12 latest posts. The photos are kept beside the save as `newhall.pic.<id>`.
 - Body kits are in `kit()` in `js/models.js`: they follow the outline of each car, and `pipes()` finds the exhausts so that the rear lip has openings for them. Neon is `neon()` in `js/cars.js`. In a save, a car has `kit` and `neon`.
+- Races are in `RACES` in `js/game.js`. A route goes through the junctions in `way`, and a road straight to the next point wins over a shortcut. Each rival has its own look there; `CARS.dress()` builds it as one light mesh.
+- Kit writes about high stakes races (`KIT`, `offerBet`, `ROLLERS` in `js/game.js`): you pay a stake and the winner gets three times as much. The levels in Settings are in `LEVELS`.
+- Notifications: `js/notes.js` plans up to three messages when you leave the game, and `Notes.java` shows them on the phone (alarms, no server). `window.Phone` in `MainActivity.java` is the link between the two; a browser does not have it.
 
 Gas: `gas` on each car in a save is how full its tank is (0 to 1). The stations are `W.loc.gas`, drawn by `gasStation()` in world.js; how fast a tank empties and what it costs is under "Gas" in game.js.
 

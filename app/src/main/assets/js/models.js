@@ -11,9 +11,9 @@ const makeModels = function (GFX) {
   const rounded = (p, h, r) => { const q = p.map((v, i) => clamp(v, r - h[i], h[i] - r)), d = nrm(sub(p, q)); return Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]) < 1e-6 ? p : [q[0] + d[0] * r, q[1] + d[1] * r, q[2] + d[2] * r]; };
 
   // lo: seen from far away. hi: for the garage, with see-through windows, an interior, deep wheels and real lamps
-  function build(id, lo, hi) {
+  function build(id, lo, hi, bare) {
     const tiny = lo === 2, s = SPEC[id], m = new GFX.Mesh(), gm = new GFX.Mesh(), wm = new GFX.Mesh(), l = s.L / 2, w = s.W / 2, wf = l - s.fo, wb = wf - s.wb, wr = s.wr, wr2 = s.wr2 || wr, HH = .36, top = curve(s.top), r = s.r, sill = s.sill, plan = s.plan, FL = s.flare || 0, sh = s.sh || .62, ra = q => (q > 0 ? wr : wr2) + (s.gap || .055);
-    const nose = s.nose, tail = s.tail, hubs = []; let into = m; let rise = 0; const own = f => { if (!lo) into = wm; const n = into.v.length; f(); for (let i = n; i < into.v.length; i += 14) rise = Math.max(rise, into.v[i + 1]); into = m; }; // the spoiler it comes with is a part of its own, so that it can be changed
+    const nose = s.nose, tail = s.tail, hubs = []; let into = m; let rise = 0; const own = f => { if (!lo || bare) into = wm; const n = into.v.length; f(); for (let i = n; i < into.v.length; i += 14) rise = Math.max(rise, into.v[i + 1]); into = m; }; // the spoiler it comes with is a part of its own, so that it can be changed
     const smooth = t => t * t * (3 - 2 * t), yL = x => sh + (s.lineY || (wr > .38 ? .2 : .165)) - .03 * x / l;
     const wide = (x, y) => { // half width
       const a = x / l, e = a > 0 ? plan[0] * Math.pow(a, plan[1]) : plan[2] * Math.pow(-a, plan[3]), t = top(a), v = y < sh ? 1 - (s.tuck || .06) * Math.pow((sh - y) / (sh - sill), 2) : 1 - (s.roll || .07) * Math.pow((y - sh) / Math.max(.08, t - sh), 2); let f = 0;
@@ -201,16 +201,16 @@ const makeModels = function (GFX) {
         for (let i = 0; i < 5; i++) k.patch('B', [[-.62 + i * .03, .06 + i * .075], [.62 - i * .03, .06 + i * .075], [.6 - i * .03, .105 + i * .075], [-.6 + i * .03, .105 + i * .075]], i % 2 ? 0x24262a : 0x2e3035, 0, .014, 6, 1); const y = k.yTop(-2.16) + .24; k.own(() => k.block(-2.2, y, 0, .32, .035, 1.7, D, 0, .012, q => [q[0] - Math.abs(q[2]) * .16, q[1] - q[0] * .1, q[2]])); k.own(() => k.block(-2.12, y - .13, .46, .16, .24, .035, D, 0, .01, q => [q[0] - q[1] * .5, q[1], q[2]])); k.own(() => k.block(-2.32, y + .02, .86, .34, .14, .025, D, 0, .008)); } },
   };
   // a small solid with round edges in mesh m; it is on both sides when it is not in the middle
-  const slabs = m => {
-    return (px, py, pz, sx, sy, sz, col, mat, f = q => q) => { const h = [sx / 2, sy / 2, sz / 2], r = Math.min(.02, ...h) * .98; for (const k of pz ? [1, -1] : [1]) for (let ax = 0; ax < 3; ax++) for (const d of [1, -1]) { const [u, v] = [[1, 2], [0, 2], [0, 1]][ax], E = q => { const o = [-h[q], -h[q] + r / 2, -h[q] + r], n = q === 2 && sz > .8 ? 14 : q === 0 ? 5 : 0; const mid = []; for (let i = 1; i < n; i++) mid.push(mix(-h[q] + r, h[q] - r, i / n)); return [...o, ...mid, h[q] - r, h[q] - r / 2, h[q]]; }, map = (a, b) => { const p = [0, 0, 0]; p[ax] = d * h[ax]; p[u] = a; p[v] = b; const q = f(rounded(p, h, r)); return [px + q[0], py + q[1], (pz + q[2]) * k]; }, e = .002;
+  const slabs = (m, lite) => { // lite: flat sides without the rounded edges, for the rivals in a race
+    return (px, py, pz, sx, sy, sz, col, mat, f = q => q) => { const h = [sx / 2, sy / 2, sz / 2], r = Math.min(.02, ...h) * .98; for (const k of pz ? [1, -1] : [1]) for (let ax = 0; ax < 3; ax++) for (const d of [1, -1]) { const [u, v] = [[1, 2], [0, 2], [0, 1]][ax], E = q => { const o = [-h[q], -h[q] + r / 2, -h[q] + r], n = q === 2 && sz > .8 ? (lite ? 6 : 14) : q === 0 ? (lite ? 2 : 5) : 0; const mid = []; for (let i = 1; i < n; i++) mid.push(mix(-h[q] + r, h[q] - r, i / n)); return lite ? [-h[q], ...mid, h[q]] : [...o, ...mid, h[q] - r, h[q] - r / 2, h[q]]; }, map = (a, b) => { const p = [0, 0, 0]; p[ax] = d * h[ax]; p[u] = a; p[v] = b; const q = f(rounded(p, h, r)); return [px + q[0], py + q[1], (pz + q[2]) * k]; }, e = .002;
       const Q = E(u).map(a => E(v).map(b => { const P = map(a, b), n = nrm(cross(sub(map(a + e, b), map(a - e, b)), sub(map(a, b + e), map(a, b - e)))), o = [0, 0, 0]; o[ax] = d; if (ax === 2) o[2] *= k; return [P, dot(n, o) < 0 ? n.map(q => -q) : n]; }));
       for (let i = 0; i < Q.length - 1; i++) for (let j = 0; j < Q[0].length - 1; j++) for (const T of [[Q[i][j], Q[i + 1][j], Q[i + 1][j + 1]], [Q[i][j], Q[i + 1][j + 1], Q[i][j + 1]]]) { const g = cross(sub(T[1][0], T[0][0]), sub(T[2][0], T[0][0])); if (dot(g, g) < 1e-18) continue; if (dot(g, T[0][1]) + dot(g, T[1][1]) + dot(g, T[2][1]) < 0) T.reverse(); for (const q of T) m.vx(q[0], q[1], col, mat); } } };
   };
   // Spoilers from the workshop, made to fit each car: on the boot lid, or on the edge of the roof where there is no boot
-  function spoiler(id, t, hi) {
+  function spoiler(id, t, hi, lite) {
     const s = SPEC[id], m = new GFX.Mesh(), l = s.L / 2, w = s.W / 2, top = curve(s.top), c = s.cab, roof = c && c.x[1] < -1.45, BM = hi ? 21 : 0;
     const x = roof ? c.x[1] - .02 : -l + .2, y = roof ? c.h - (c.drop || 0) + .01 : top(x / l) + (s.crown || .035) * .6, wd = roof ? w * c.w * (1 - c.tumb) * .96 : w * (1 - s.plan[2] * Math.pow(-x / l, s.plan[3])) * .95;
-    const slab = slabs(m);
+    const slab = slabs(m, lite);
     const back = (q, sx) => clamp(.5 - q[0] / sx, 0, 1); // 0 at the front edge, 1 at the back edge
     if (t === 2) slab(x, y + .012, 0, .2, .05, wd * 1.84, W, 3, q => [q[0] - Math.pow(q[2] / wd, 2) * -.05, q[1] + (q[1] > 0 ? back(q, .2) * .04 - .02 : 0), q[2]]);
     if (t === 3) slab(x + .03, y, 0, .4, .05, wd * 1.88, W, 3, q => { const b = back(q, .4), e = 1 - Math.pow(Math.abs(q[2]) / wd, 6) * .5; return [q[0] + Math.pow(q[2] / wd, 2) * .06 - b * b * .04, q[1] + (q[1] > 0 ? b * b * .15 * e - .018 * (1 - b) : -.02), q[2]]; });
