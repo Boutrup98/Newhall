@@ -60,6 +60,25 @@ const GFX = (() => {
   float hash(vec2 p){ p=fract(p*vec2(123.34,345.45)); p+=dot(p,p+34.345); return fract(p.x*p.y); }
   float ns(vec2 p){ return texture(noi,p/64.).r; }
   float fbm(vec2 p){ return texture(noi,p/64.).g; }
+  #ifdef GROUND
+  float bxm(vec2 p,vec2 h,float e){ vec2 d=abs(p)-h; return smoothstep(e,-e,max(d.x,d.y)); }
+  // A repair in the road: a rectangle of newer or older asphalt with a dark sealed edge. q: metres along the road and across the lane, chance: how often there is one,
+  // len: how long the street is; a repair never reaches a crossing
+  float patchy(vec2 q,float cell,float chance,float side,float seed,float strong,float e,float len){
+    float n=floor(q.x/cell); vec2 k=vec2(n*3.1+seed,side*7.+seed); if(hash(k)>chance) return 1.; float a=hash(k+1.7), b=hash(k+5.3), c=hash(k+9.1);
+    vec2 h=vec2(1.1+3.4*a*a+1.2*c,.75+1.25*b); float m=(n+.5)*cell+(c-.5)*(cell-2.*h.x)*.8; if(m-h.x<2.||m+h.x>len-2.) return 1.; vec2 p=vec2(q.x-m,q.y-(a-.5)*1.6)+(ns(q*1.3+seed)-.5)*.16;
+    float tone=mix(1.,c<.62?.56:1.42,strong)*(.93+.14*ns(q*4.)); return mix(mix(1.,.42,bxm(p,h,.05+e)*strong),tone,bxm(p,h-.13,.05+e)); }
+  // How worn the road is, by district (see ROADQ in world.js). d.x: -kind for a street (with its length behind the point) and 901 and up for a crossing, d.y: half the width, plus 100 for each number of the street.
+  // t: what changes gradually from road to road: how light, how dusty, and how far from a crossing (0 to 1)
+  vec3 roadWear(vec2 q,vec2 d,vec3 t,vec2 w,float D){
+    bool street=d.x<-.5; if(!street&&d.x<900.) return vec3(1.); float big=smoothstep(.3,.75,fbm(w*.07+11.)), f=.5+t.x, on=t.z; vec3 tint=mix(vec3(1.),vec3(1.05,1.,.92),t.y);
+    float z=street?floor(-d.x+.001):0.; bool port=z==2., res=z==3., up=z==4., hwy=z==5.; float amp=.1+(port||up?.1:hwy||res?-.03:.03)*on; f*=1.-amp+2.*amp*big;
+    if(street){ float len=(-d.x-z)*10000., hw=mod(d.y,100.), num=floor(d.y/100.), e=clamp(D/900.,.012,.09), av=abs(q.y), wide=step(10.,hw), x=av-(wide>.5?(av<5.9?3.:8.6):hw*.41), sd=(q.y<0.?0.:1.)+(wide>.5&&av>5.9?2.:0.)+num*4.; vec2 lp=vec2(q.x,(q.y<0.?-1.:1.)*x);
+      f*=1.+on*exp(-pow((abs(x)-.85)/.34,2.))*(port?.2:up?.22:hwy?.13:res?.06:.12)*(.6+.8*fbm(vec2(q.x*.12,sd*5.))); f*=1.-on*exp(-x*x*9.)*smoothstep(.35,.7,fbm(vec2(q.x*.22,sd*9.)))*(port?.45:res?.1:.22);
+      float s=port?1.:up?.9:res?.6:hwy?.5:.9; f*=patchy(lp,12.,port?.88:up?.62:hwy?.1:res?.2:.5,sd,1.,s,e,len)*patchy(lp,31.,port?.85:up?.6:hwy?.05:res?.1:.4,sd,4.,s,e,len); if(port) f*=patchy(lp,19.,.55,sd,8.,.8,e,len);
+      float g=smoothstep(1.5,.1,hw-av+(fbm(vec2(q.x*.35,sd*3.))-.5)*2.2)*t.y*on; f*=mix(1.,1.35,g); tint=mix(tint,vec3(1.3,1.02,.68),g*.75); } // dirt along the edges
+    return tint*f; }
+  #endif
   #ifdef STUDIO
   // the garage: a dark room with a wide light above, two thin ones beside it and tall panels at the sides
   float bx(float v,float a,float s){ return smoothstep(a+s,a-s,abs(v)); }
@@ -141,7 +160,7 @@ const GFX = (() => {
     if(m==4&&!grass&&(vW.y>.1||vW.y<-.03)&&vW.y<.2&&mx-mn<.27&&mx<.72){ vec2 q=abs(fract(vW.xz/2.)-.5); float w=clamp(D/900.,.008,.03); if(max(q.x,q.y)>.5-w) col*=.62; col*=.92+.16*hash(floor(vW.xz/2.)); col*=1.-.25*smoothstep(.62,.7,fbm(vW.xz*.4)); }
     if(m==4&&!grass&&vW.y>.01&&vW.y<.05) col*=.55+.5*smoothstep(.35,.6,fbm(vW.xz*1.8));
     
-    if(m==8){ float n=fbm(vW.xz*.22), g=hash(floor(vW.xz*14.)); col=vec3(.052,.052,.055)*(.72+.6*n)*(.85+.3*g*(1.-smoothstep(20.,60.,D))); mir=wet*(.25+.75*smoothstep(.42,.6,fbm(vW.xz*.13+4.))); }
+    if(m==8){ float n=fbm(vW.xz*.22), g=hash(floor(vW.xz*14.)); col=vec3(.052,.052,.055)*(.72+.6*n)*(.85+.3*g*(1.-smoothstep(20.,60.,D))); mir=wet*(.25+.75*smoothstep(.42,.6,fbm(vW.xz*.13+4.))); col*=roadWear(vU,vD,vC.rgb,vW.xz,D); }
     if(m==4) mir=grass?0.:wet*.35;
     if(m==4||m==8||m==15) col*=1.-.38*wet*(m==8?.6:1.);
     if(m==7){ vec2 p=vW.xz; vec2 dn=vec2(ns(p*.5+time)-ns(p*.5+time+vec2(.4,0.)),ns(p*.5-time)-ns(p*.5-time+vec2(0.,.4)))+.5*vec2(ns(p*1.7+time)-ns(p*1.7+time+.3),ns(p*1.6-time*1.2)-ns(p*1.6-time*1.2+.3)); N=normalize(vec3(dn.x*.45,1.,dn.y*.45)); col=vec3(.012,.05,.06); vec3 R=reflect(-V,N); R.y=abs(R.y)+.12; E=env(R)*(.06+.94*pow(1.-max(dot(N,V),0.),4.)); E=min(E,skyC*.5+lampC*.14+.03)*(1.+.25*rain); }
@@ -149,6 +168,7 @@ const GFX = (() => {
     #endif
     if(m==11){ col=mix(vec3(dot(col,vec3(.3,.6,.1))),col,.72)*.62; col*=.7+.6*ns(vW.xz*3.+vW.y*2.); }
     if(m==5){ vec3 t=pow(texture(tex,vU).rgb,vec3(2.2)); col=t; E=t*emis*.95; }
+    if(m==23) E=col*(.8+emis*2.4); // a traffic light: clear in daylight too
     if(m==2){ E=col*(.12+emis*2.9);
     #ifdef STUDIO
     E=col*1.9;

@@ -120,7 +120,7 @@ const W = (() => {
     m.quad(P(-L, w, 0), P(L, w, 0), P(L, w, ht), P(-L, w, .05), 0xd97a3a, 0); m.quad(P(L, -w, 0), P(-L, -w, 0), P(-L, -w, .05), P(L, -w, ht), 0xd97a3a, 0);
   }
   function ramp(x, z, h, len, wid, ht, name) { const r = { x, z, h, len, wid, ht, name, id: ramps.length }; ramps.push(r); add(x, z, ({ c }) => rampMesh(c, r)); }
-  function ground(x, z, y0 = 0) { let g = y0; for (const r of ramps) { const dx = x - r.x, dz = z - r.z; if (dx * dx + dz * dz > 150) continue; const f = Math.cos(r.h), s = Math.sin(r.h), a = dx * f + dz * s, b = -dx * s + dz * f; if (Math.abs(a) < r.len / 2 && Math.abs(b) < r.wid / 2) g = Math.max(g, r.ht * (a + r.len / 2) / r.len); } return g; }
+  function ground(x, z, y0 = 0) { let g = y0; for (const r of ramps) { const dx = x - r.x, dz = z - r.z; if (dx * dx + dz * dz > 150) continue; const f = Math.cos(r.h), s = Math.sin(r.h), a = dx * f + dz * s, b = -dx * s + dz * f; if (Math.abs(a) < r.len / 2 && Math.abs(b) < r.wid / 2) g = Math.max(g, r.ht * (a + r.len / 2) / r.len); } if (g === 0) for (const w of works) if (inHole(w, x, z)) return -.5; return g; }
 
   // Plots: nothing overlaps a road, the water or another plot ----------------------------
   const plots = new Map(), PC = 50;
@@ -135,7 +135,17 @@ const W = (() => {
   // Streets ----------------------------------------------------------------------------------
   const ASPH = 0x4d4266, WALK = 0x8f82a6, KERB = 0xb3a5c9, WHITE = 0xe9ddf5, YEL = 0xffd98a;
   const quadF = (m, a, b, c, d, y, col, mat) => m.quad([a.x, y, a.z], [b.x, y, b.z], [c.x, y, c.z], [d.x, y, d.z], col, mat); // counter-clockwise seen from above
-  function strip(e, s0, s1, o0, o1, y, col, mat, step = 8) { const n = Math.max(1, Math.round((s1 - s0) / step)); for (let i = 0; i < n; i++) { const a = s0 + (s1 - s0) * i / n, b = s0 + (s1 - s0) * (i + 1) / n, m = M.at(e, (a + b) / 2, 0); add(m.x, m.z, C => quadF(C.s, M.at(e, a, o1), M.at(e, b, o1), M.at(e, b, o0), M.at(e, a, o0), y, col, mat)); } }
+  // How good the roads are: 1 city, 2 port (the worst), 3 residential, 4 upstate (old and dusty), 5 highway (the best)
+  const ROADQ = { city: 1, port: 2, res: 3, farm: 4, green: 1 }, roadQ = e => { if (e.kind === 'hwy') return 5; const n = {}; for (const t of [.2, .5, .8]) { const p = M.at(e, e.len * t), z = ROADQ[M.zoneAt(p.x, p.z)] || 1; n[z] = (n[z] || 0) + 1; } return +Object.keys(n).sort((a, b) => n[b] - n[a])[0]; };
+  // What changes gradually along a road: how light it is (.5 is normal) and how dusty. Every crossing gets the average of the roads that meet there, and each road blends into it
+  const LOOK = { 1: [.5, 0], 2: [.43, 0], 3: [.55, 0], 4: [.68, 1], 5: [.43, 0] }, mean = (l, n = l.length || 1) => [0, 1].map(i => l.reduce((o, v) => o + v[i], 0) / n), lookN = new Map(), ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+  const nodeLook = i => { if (!lookN.has(i)) lookN.set(i, mean(M.nodes[i].arms.map(h => LOOK[roadQ(h.e)]))); return lookN.get(i); };
+  const lookAt = (e, s) => { const own = e.kind === 'hwy' ? LOOK[5] : mean([-30, -15, 0, 15, 30].map(d => { const p = M.at(e, Math.max(0, Math.min(e.len, s + d))); return LOOK[ROADQ[M.zoneAt(p.x, p.z)] || 1]; })), L = e.s1 - e.s0, R = Math.min(45, L * .45), a = 1 - ease((s - e.s0) / R), b = 1 - ease((e.s1 - s) / R), A = nodeLook(e.a), B = nodeLook(e.b), k = Math.max(0, 1 - a - b); return [...[0, 1].map(i => own[i] * k + A[i] * a + B[i] * b), ease(Math.min(s - e.s0, e.s1 - s) / Math.min(16, L * .4))]; };
+  function roadPiece(m, e, a, b, o0, o1, y) {
+    const P = [[a, o1], [b, o1], [b, o0], [a, o0]], v = m.v, n = v.length, A = lookAt(e, a), B = lookAt(e, b); m.quad(...P.map(([s, o]) => { const p = M.at(e, s, o); return [p.x, y, p.z]; }), 0, 8, P.map(([s, o]) => [s - e.s0, o]), [-roadQ(e) - (e.s1 - e.s0) / 10000, e.w + e.id % 61 * 100]);
+    for (let i = 0; i < 6; i++) { const c = [A, B, B, A, B, A][i]; for (let k = 0; k < 3; k++) v[n + i * 14 + 6 + k] = c[k]; }
+  }
+  function strip(e, s0, s1, o0, o1, y, col, mat, step = 8) { const n = Math.max(1, Math.round((s1 - s0) / step)); for (let i = 0; i < n; i++) { const a = s0 + (s1 - s0) * i / n, b = s0 + (s1 - s0) * (i + 1) / n, m = M.at(e, (a + b) / 2, 0); add(m.x, m.z, C => mat === 8 ? roadPiece(C.s, e, a, b, o0, o1, y) : quadF(C.s, M.at(e, a, o1), M.at(e, b, o1), M.at(e, b, o0), M.at(e, a, o0), y, col, mat)); } }
   function streets() {
     for (const e of M.edges) {
       const mid = M.at(e, e.len / 2), hw = e.kind === 'hwy', lane = e.kind === 'lane'; strip(e, 0, e.len, -e.w, e.w, 0, lane ? 0x5a5160 : ASPH, 8);
@@ -149,15 +159,17 @@ const W = (() => {
       // lamps, trees, parked cars, street furniture
       const every = hw ? 46 : 32; let n = 0; if (!lane) for (let s = e.s0 + 8; s < e.s1 - 4; s += every / 2) { const sd = n++ % 2 ? 1 : -1, o = sd * (e.w + (hw ? 1.4 : .9)), p0 = M.at(e, s, o), p = gates.some(g => hyp(p0.x - g.x, p0.z - g.z) < 8) ? M.at(e, s + 9, o) : p0, z = M.zoneAt(p.x, p.z); if (z === 'farm' && !hw || (z === 'farm' && n % 3)) continue; const h = p.h - sd * Math.PI / 2, dx = Math.cos(h), dz = Math.sin(h); prop({ t: 'lamp', x: p.x, z: p.z, h, lx: p.x + dx * 2, lz: p.z + dz * 2 }); add(p.x, p.z, C => C.g.glow(p.x + dx * 3, .21, p.z + dz * 3, 8, 8, [1, .62, .32], .42)); }
       if (!hw && !lane) for (let s = e.s0 + 14; s < e.s1 - 8; s += 21) for (const sd of [-1, 1]) { const c = M.at(e, s + sd * 4, sd * (e.w + 2.4)), z = M.zoneAt(c.x, c.z); if (Math.abs(M.riverDist(c.x, c.z)) < M.RW + 8) continue; if (z === 'city' && R() < .7) palm(c.x, c.z, rr(.85, 1.15)); else if (z === 'res' && R() < .6) { const q = M.at(e, s + sd * 4, sd * (e.w + 4.2)); if (!gates.some(g => hyp(q.x - g.x, q.z - g.z) < 13) && claim(q.x, q.z, .8, .8, 0, 2)) leafy(q.x, q.z, rr(.8, 1.15)); } if ((z === 'city' || z === 'port') && R() < .35) { const f = M.at(e, s + 8, sd * (e.w + 2.7)); { const t = pick(['bin', 'crate', 'hydrant']); if (hyp(f.x - loc.gate.x, f.z - loc.gate.z) > 9 && !gates.some(g => hyp(f.x - g.x, f.z - g.z) < 11)) prop({ t, x: f.x, z: f.z, h: f.h }); }; } }
-      if (e.kind !== 'hwy' && !lane) for (let s = e.s0 + 12; s < e.s1 - 12; s += 8) for (const sd of [-1, 1]) { const p = M.at(e, s, sd * (e.w - 1.55)), z = M.zoneAt(p.x, p.z); if (R() > (z === 'city' ? .26 : z === 'res' ? .16 : z === 'port' ? .1 : 0) || Math.abs(M.riverDist(p.x, p.z)) < 40 || hyp(p.x - loc.gate.x, p.z - loc.gate.z) < 18 || gates.some(g => hyp(p.x - g.x, p.z - g.z) < 24)) continue; const o = { x: p.x, z: p.z, h: sd > 0 ? p.h : p.h + Math.PI, k: Math.floor(R() * 5), c: Math.floor(R() * 8) }; add(p.x, p.z, C => CARS.bake(C.c, o)); solid(p.x, p.z, 2.6, 1.15, p.h, 1.4); }
+      if (e.kind !== 'hwy' && !lane) for (let s = e.s0 + 12; s < e.s1 - 12; s += 8) for (const sd of [-1, 1]) { const p = M.at(e, s, sd * (e.w - 1.55)), z = M.zoneAt(p.x, p.z); if (R() > (z === 'city' ? .26 : z === 'res' ? .16 : z === 'port' ? .1 : 0) || Math.abs(M.riverDist(p.x, p.z)) < 40 || hyp(p.x - loc.gate.x, p.z - loc.gate.z) < 18 || gates.some(g => hyp(p.x - g.x, p.z - g.z) < 24)) continue; const o = { x: p.x, z: p.z, h: sd > 0 ? p.h : p.h + Math.PI, k: Math.floor(R() * 5), c: Math.floor(R() * 8) }; if (atWork(p.x, p.z)) continue; add(p.x, p.z, C => CARS.bake(C.c, o)); solid(p.x, p.z, 2.6, 1.15, p.h, 1.4); }
       if (hw) for (const sd of [-1, 1]) for (let s = e.s0; s < e.s1 - 4; s += 8) { const l = Math.min(8, e.s1 - s), c = M.at(e, s + l / 2, sd * (e.w + 9)), z = M.zoneAt(c.x, c.z); if (z !== 'city' && z !== 'port' || Math.abs(M.riverDist(c.x, c.z)) < 34) continue; const a = e.w + .7, b = e.w + 15; strip(e, s, s + l, sd > 0 ? a : -b, sd > 0 ? b : -a, -.028, 0x4a6b2c, 4); if (R() < .5) { const q = M.at(e, s + l / 2, sd * rr(e.w + 3.5, e.w + 9)); if (claim(q.x, q.z, 1.2, 1.2, 0, 2.5)) R() < .6 ? palm(q.x, q.z, rr(.95, 1.3)) : leafy(q.x, q.z, rr(.9, 1.3)); } }
       // bridges
       for (let s = 2; s < e.len - 2; s += 4) { const p = M.at(e, s); if (Math.abs(M.riverDist(p.x, p.z)) > M.RW + 7) continue; for (const sd of [-1, 1]) { const w = e.w + (hw || lane ? .6 : 4.3), c = M.at(e, s, sd * w); solid(c.x, c.z, 2.1, .25, c.h, 1.2); put(c.x, c.z, c.h, L => { L.c.box(0, 0, 0, 4.1, 1.05, .35, 0xb4aca0); L.c.box(0, 1.05, 0, 4.1, .12, .5, 0x8a8278); if (Math.round(s / 4) % 3 === 0) { L.c.box(0, 1.1, 0, .5, 1.5, .5, 0x8a8278); L.c.box(0, 2.6, 0, .4, .4, .4, 0xffd9a0, 2); L.g.glow(0, .22, -sd * 2, 5, 5, [1, .7, .4], .4); } }); } }
       if (mid) continue;
     }
+    // traffic lights: one pole with an arm at each way into a larger crossing
+    for (const n of lit) for (const a of n.arms) { const p = M.at(a.e, a.f ? a.stop : a.e.len - a.stop), h = a.f ? p.h + Math.PI : p.h, c = Math.cos(h), s = Math.sin(h), P = (u, v) => ({ x: p.x + c * u - s * v, z: p.z + s * u + c * v }), g = P(-3.4, a.e.w / 2); prop({ t: 'light', ...P(-1.2, a.e.w + 1.5), h, n, a, gx: g.x, gz: g.z }); }
     // junctions: asphalt, rounded pavement corners, stop lines and crossings
     for (const n of M.nodes) {
-      add(n.x, n.z, C => { const ring = []; n.corners.forEach(c => { const k = c.sharp ? 6 : 1; for (let i = 0; i <= k; i++) { const t = i / k, u = 1 - t; ring.push([u * u * c.P1.x + 2 * u * t * c.C.x + t * t * c.P2.x, u * u * c.P1.z + 2 * u * t * c.C.z + t * t * c.P2.z]); } }); for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length]; for (const [x, z] of [[n.x, n.z], b, a]) C.s.vx([x, .001, z], [0, 1, 0], ASPH, 8); }
+      const nl = nodeLook(n.id); add(n.x, n.z, C => { const ring = []; n.corners.forEach(c => { const k = c.sharp ? 6 : 1; for (let i = 0; i <= k; i++) { const t = i / k, u = 1 - t; ring.push([u * u * c.P1.x + 2 * u * t * c.C.x + t * t * c.P2.x, u * u * c.P1.z + 2 * u * t * c.C.z + t * t * c.P2.z]); } }); for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length]; for (const [x, z] of [[n.x, n.z], b, a]) { C.s.vx([x, .001, z], [0, 1, 0], ASPH, 8); const v = C.s.v; v[v.length - 2] = 901; v[v.length - 8] = nl[0]; v[v.length - 7] = nl[1]; v[v.length - 6] = 0; } }
         for (const c of n.corners) if (c.sharp && c.sw) { const w = c.sw, O1 = c.e1(c.w1 + w, c.s1), O2 = c.e2(c.w2 + w, c.s2), o = { x: (O1.x + O2.x) / 2 + (c.C.x - (c.P1.x + c.P2.x) / 2), z: (O1.z + O2.z) / 2 + (c.C.z - (c.P1.z + c.P2.z) / 2) }, B = []; for (let i = 0; i <= 6; i++) { const t = i / 6, u = 1 - t; B.push([u * u * c.P1.x + 2 * u * t * c.C.x + t * t * c.P2.x, u * u * c.P1.z + 2 * u * t * c.C.z + t * t * c.P2.z, u * u * O1.x + 2 * u * t * o.x + t * t * O2.x, u * u * O1.z + 2 * u * t * o.z + t * t * O2.z]); } for (let i = 0; i < 6; i++) { const [ax, az, Ax, Az] = B[i], [bx, bz, Bx, Bz] = B[i + 1]; for (const [x, z] of [[ax, az], [bx, bz], [Bx, Bz], [ax, az], [Bx, Bz], [Ax, Az]]) C.s.v.push(x, .165, z, 0, 1, 0, ...GFX.hex(WALK), 4, 0, 0, 9, 9); C.s.quad([ax, 0, az], [bx, 0, bz], [bx, .17, bz], [ax, .17, az], 0x9a8fb0, 0); } } });
       if (n.arms.length > 2) for (const h of n.arms) { const e = h.e, z = M.zoneAt(n.x, n.z), q = s => h.f ? s : e.len - s, line = (s, l, o0, o1, col) => { const a = q(s), b = q(s + l); strip(e, Math.min(a, b), Math.max(a, b), h.f ? o0 : -o1, h.f ? o1 : -o0, .035, col, 4, 20); }; if (e.kind === 'lane' || h.stop + 8 > e.len / 2) continue; const cross = (z === 'city' || z === 'port') && e.kind !== 'hwy'; if (cross) for (let o = -e.w + .6; o < e.w - .8; o += 2) line(h.stop + .6, 3, o, o + 1, WHITE); if (e.kind !== 'hwy' || n.arms.length > 3) line(h.stop + (cross ? 4.6 : 1), .5, -e.w + .5, -.5, WHITE); }
     }
@@ -274,6 +286,25 @@ const W = (() => {
       if (T.spots === 'lines') { f.flat(c - 6.68, c + 6.68, 2.6, 2.76, .135, 0xf2f0ea, 0); for (const d of [-4.4, 0, 4.4]) { m.box(c + d, .12, 3.05, 2.2, .16, .28, 0xf2c230, 4); m.box(c + d, .12, 3.05, .7, .165, .285, 0x1d1f25, 4); } } else for (const d of [-4.4, 0, 4.4]) log(m, c + d, 2.7, 3.6, .24, 1); g.glow(c, .2, 6, 8.5, 5, T.glow, .32); }
     for (const u of [-22, -18.6, 13.6, 17.4, 21.2]) { m.box(u, 0, -5, 1, .6, 1, edge, 4); m.ell(u, 1.5, -5, .62, 1.05, .62, pick(LEAF), 11, 8, 6); } g.glow(-3, .2, -1.4, 14, 5, T.glow, .5);
   }
+  // Roadwork: a closed lane with a hole in it, and a ramp in front of the hole. [a point on the street, 1 or 0: the way you drive there, name of the jump]. None of them is on a race route or near a home that you can buy.
+  // Traffic takes other streets that way (e.works), cones fly when you hit them, and ground() is lower in the hole
+  const works = [], SITES = [[1955, 1006, 1, 'North Row Gap'], [1486, 1381, 0, 'Riverside Leap'], [1830, 1726, 1, 'Dock Trench'], [1119, 917, 0, 'Church Road Hop'], [2175, 881, 1, 'Foundry Flight']];
+  const inHole = (w, x, z) => { const dx = x - w.x, dz = z - w.z; if (dx * dx + dz * dz > 400) return false; const a = dx * Math.cos(w.h) + dz * Math.sin(w.h), b = -dx * Math.sin(w.h) + dz * Math.cos(w.h) - w.mid; return a > -1.2 && a < 5.4 && Math.abs(b) < 1.7; };
+  const atWork = (x, z, pad = 0) => works.some(w => { const dx = x - w.x, dz = z - w.z, a = dx * Math.cos(w.h) + dz * Math.sin(w.h), b = -dx * Math.sin(w.h) + dz * Math.cos(w.h); return a > -26 - pad && a < 30 + pad && b > 0 && b < 12; });
+  function findWorks() { for (const [x, z, f, name] of SITES) { const n = M.nearest(x, z), e = n.e, q = M.at(e, e.s0 + (e.s1 - e.s0) * (f ? .56 : .44)); e.works = f; works.push({ x: q.x, z: q.z, h: f ? q.h : q.h + Math.PI, hw: e.w, mid: e.w / 2 + .15, name }); } }
+  function roadworks() {
+    for (const w of works) {
+      const c = w.mid, at = (u, v) => [w.x + Math.cos(w.h) * u - Math.sin(w.h) * v, w.z + Math.sin(w.h) * u + Math.cos(w.h) * v], rc = at(-5.2, c); ramps.push({ x: rc[0], z: rc[1], h: w.h, len: 7, wid: 3.6, ht: 1.5, name: w.name, id: ramps.length });
+      put(w.x, w.z, w.h, L => { const m = L.c, s = L.s;
+        // the hole: new asphalt around it, earth inside
+        s.flat(-1.7, 5.9, c - 2.1, c + 2.1, .06, 0x232428, 0); s.flat(-1.2, 5.4, c - 1.7, c + 1.7, .065, 0x4a3826, 0); s.flat(-.95, 5.35, c - 1.3, c + 1.65, .07, 0x1a120c, 0);
+        // the ramp: wide planks between two dark beams
+        const y = u => .05 + 1.45 * (u + 8.7) / 7, W2 = 1.8; for (let i = 0; i < 7; i++) { const a = -8.7 + i, b = a + .97; m.quad([a, y(a), c + W2], [b, y(b), c + W2], [b, y(b), c - W2], [a, y(a), c - W2], [0x9a7040, 0x8c6438, 0xa67c4a][i % 3], 0); }
+        for (const k of [1, -1]) { const z = c + k * W2, P = [[-8.7, 0, z], [-1.7, 0, z], [-1.7, 1.5, z], [-8.7, .05, z]]; m.quad(...(k > 0 ? P : P.reverse()), 0x3a2c1e, 0); } m.quad([-1.7, 0, c + W2], [-1.7, 0, c - W2], [-1.7, 1.5, c - W2], [-1.7, 1.5, c + W2], 0x2a2018, 0); });
+      // five cones on each side, and a barricade in front of the ramp that you drive through
+      for (const u of [-9.6, -5.2, -1, 2.4, 5.8]) for (const k of [-2.4, 2.4]) { const p = at(u, c + k); prop({ t: 'tcone', x: p[0], z: p[1], h: w.h + u }); } { const p = at(-11.6, c); prop({ t: 'tboard', x: p[0], z: p[1], h: w.h }); }
+    }
+  }
   // The parking spaces of a home. A car is solid only while one stands there (see parked() in game.js)
   const parking = (Y, P, i) => { Y.slots = HOMES[i].cars.map(([u, v]) => { const p = P(u, v), s = solid(p.x, p.z, 2.3, .95, Y.a + Math.PI / 2, 1.6); s.H = -1; return { ...p, h: Y.a + Math.PI / 2, s }; }); return Y; };
   // Special places --------------------------------------------------------------------------------------
@@ -368,7 +399,12 @@ const W = (() => {
     // hiding spots for lost cars
     for (let i = 0; i < 9000 && alleys.length < 64; i++) { const x = rr(420, 2560), z = rr(120, 2040), c = M.clear(x, z), k = M.zoneAt(x, z); if (c < 9 || c > 34 || k === 'green' || alleys.filter(q => q.k === k).length > 15 || alleys.some(q => hyp(q.x - x, q.z - z) < 70)) continue; const n = M.nearest(x, z), a = n.h; if (claim(x, z, 3.4, 3.4, a, 6)) alleys.push({ x, z, h: a, k }); }
   }
-  function build() { atlas(); seed = 777; places(); streets(); town(); edgesOfLand(); base(); }
-  const api = { nodes: M.nodes, edges: M.edges, near, solid, blocks, build, loc, alleys, ramps, display, ground, knockNear, stream, nearestEdge: (x, z) => M.nearest(x, z), gps: M.gps, path: M.path, pathAt: M.pathAt, edgesNear: M.edgesNear, base: null, live, chunks };
+  function build() { atlas(); seed = 777; findWorks(); places(); streets(); roadworks(); town(); edgesOfLand(); base(); }
+  // Traffic lights stand at the crossings with a main street in the city and at the port, not on the ring road.
+  // Streets that run the same way share a color: 0 red, 1 yellow, 2 green. After yellow all are red for a second and a half
+  const lit = M.nodes.filter(n => n.arms.length > 2 && ['city', 'port'].includes(M.zoneAt(n.x, n.z)) && n.arms.some(a => a.e.kind === 'main') && !n.arms.some(a => a.e.kind === 'hwy' || a.e.kind === 'lane'));
+  for (const n of lit) { const m = n.arms.find(a => a.e.kind === 'main'); n.lit = 1; for (const a of n.arms) a.side = Math.abs(Math.cos(a.ang - m.ang)) > .7 ? 0 : 1; }
+  const LIGHT = 12, signal = (n, a, t) => { const q = ((t + n.id * 7.3) % (LIGHT * 2) + LIGHT * 2) % (LIGHT * 2) - a.side * LIGHT; return q < 0 || q >= LIGHT - 1.5 ? 0 : q < 8.5 ? 2 : 1; };
+  const api = { lit, signal, nodes: M.nodes, edges: M.edges, near, solid, blocks, build, loc, alleys, ramps, works, inHole, display, ground, knockNear, stream, nearestEdge: (x, z) => M.nearest(x, z), gps: M.gps, path: M.path, pathAt: M.pathAt, edgesNear: M.edgesNear, base: null, live, chunks };
   return api;
 })();
