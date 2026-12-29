@@ -162,8 +162,18 @@ const GFX = (() => {
     
     if(m==8){ float n=fbm(vW.xz*.22), g=hash(floor(vW.xz*14.)); col=vec3(.052,.052,.055)*(.72+.6*n)*(.85+.3*g*(1.-smoothstep(20.,60.,D))); mir=wet*(.25+.75*smoothstep(.42,.6,fbm(vW.xz*.13+4.))); col*=roadWear(vU,vD,vC.rgb,vW.xz,D); }
     if(m==4) mir=grass?0.:wet*.35;
+    #ifdef SOFT
+    // the beach where it meets the sea. vU.x: metres inland from the water's edge (below zero: out in the sea), vU.y: 0 to 1, how much of a beach it is
+    vec3 sand=col; float shoreS=0.; if(m==24){ if(vU.x>0.&&vU.y<.05+.7*fbm(vW.xz*.3)) discard; sand*=(.8+.35*fbm(vW.xz*1.3))*(1.-.38*wet); m=7; m0=24; }
+    #endif
     if(m==4||m==8||m==15) col*=1.-.38*wet*(m==8?.6:1.);
     if(m==7){ vec2 p=vW.xz; vec2 dn=vec2(ns(p*.5+time)-ns(p*.5+time+vec2(.4,0.)),ns(p*.5-time)-ns(p*.5-time+vec2(0.,.4)))+.5*vec2(ns(p*1.7+time)-ns(p*1.7+time+.3),ns(p*1.6-time*1.2)-ns(p*1.6-time*1.2+.3)); N=normalize(vec3(dn.x*.45,1.,dn.y*.45)); col=vec3(.012,.05,.06); vec3 R=reflect(-V,N); R.y=abs(R.y)+.12; E=env(R)*(.06+.94*pow(1.-max(dot(N,V),0.),4.)); E=min(E,skyC*.5+lampC*.14+.03)*(1.+.25*rain); }
+    #ifdef SOFT
+    if(m0==24){ vec2 p=vW.xz; float calm=step(1.5,vU.y), fd=smoothstep(0.,1.,vU.y), w1=(fbm(p*.07)-.5)*(1.-.45*calm), swash=(1.-.8*calm)*sin(time*.55+fbm(p*.03)*9.)*.9, s=vU.x-1.6+w1*5.+(fbm(p*.45+3.)-.5)*1.3; s=mix(vU.x,s,fd); swash*=fd; float e=s-swash; // e: how far above this moment's waves
+      float wetS=fd*smoothstep(5.5,.3,s+w1*2.)*smoothstep(13.,8.,vU.x), d=max(-e,0.), deep=max(max(1.-exp(-d*.17),1.-fd),smoothstep(-15.,-24.,vU.x)); vec3 wsand=sand*mix(1.,.6,wetS), shal=mix(wsand*vec3(.62,.95,.9),vec3(.03,.17,.18),smoothstep(0.,9.,d)); 
+      if(calm>.5) shal=mix(wsand*vec3(.6,.85,.7),vec3(.035,.13,.12),smoothstep(0.,7.,d)); float in1=smoothstep(-.25,.35,-e); col=mix(wsand,mix(shal,col,deep),in1); E*=in1*mix(1.,smoothstep(0.,12.,d),fd); N=normalize(mix(vec3(0.,1.,0.),N,in1*smoothstep(0.,6.,d)));
+      float lace=smoothstep(.36,.62,fbm(p*.9+time*.05)), f1=smoothstep(1.1,0.,abs(e+.45))*lace*.5, f2=smoothstep(.9,0.,abs(e+4.6+w1*4.+sin(time*.4+p.y*.05)*1.2))*smoothstep(.45,.7,fbm(p*.6+7.))*.28; col=mix(col,vec3(.72,.76,.74),clamp(f1+f2,0.,1.)*fd*(1.-.88*calm)); mir=wet*.3*(1.-in1); }
+    #endif
     #endif
     #endif
     if(m==11){ col=mix(vec3(dot(col,vec3(.3,.6,.1))),col,.72)*.62; col*=.7+.6*ns(vW.xz*3.+vW.y*2.); }
