@@ -1,0 +1,36 @@
+'use strict';
+// Newhall Loop as a freeway: a concrete barrier in the middle with tall lamps on it, hard shoulders, rails along the sides and signs over the road.
+// o counts from the middle of the road, above zero is to the right of the way in which the edge runs
+const FREEWAY = {
+  NAMES: ['CITY CENTRE', 'PORT', 'UPSTATE', 'BEACHFRONT', 'AIRPORT', 'RESIDENTIAL'], // on rows 30 and 31 of the sign atlas, three on each
+  draw(T) {
+    const { M, R, rr, put, prop, solid, strip, onWay, ramps, open } = T, WH = 0xf4f1ea, YE = 0xe6b23a, ST = 0xb9bec2, DK = 0x2b2d30, AS = 0x434348, GREEN = 0x1f6a4a, OUT = 13.6, ring = M.edges.filter(e => e.kind === 'hwy');
+    const DEST = { city: 0, port: 1, farm: 2, green: 2, lux: 3, res: 5 };
+    // where a side road leads: follow it for a while; and what comes on the ring road itself, other than that
+    const leads = h => { if (h.e.name === 'Airport Rd') return 4; let e = h.e, f = h.f, l = 0; while ((l += e.len) < 330) { const id = f ? e.b : e.a, q = M.nodes[id].arms.find(a => a.e !== e && a.e.name === e.name); if (!q) break; e = q.e; f = q.f; } const p = M.at(e, f ? e.len - 6 : 6); return DEST[M.zoneAt(p.x, p.z)] ?? 0; };
+    const ahead = (n, e, f, not) => { let l = 0; for (let g = 0; g < 12; g++) { const q = n.arms.find(a => a.e !== e && a.e.kind === 'hwy'); if (!q) break; e = q.e; f = q.f; for (let s = 30; s < e.len; s += 40) if (l + s > 150) for (const o of [60, -60]) { const p = M.at(e, f ? s : e.len - s, o), k = DEST[M.zoneAt(p.x, p.z)]; if (k !== undefined && k !== not) return k; } l += e.len; n = M.nodes[f ? e.b : e.a]; } return not === 0 ? 1 : 0; };
+    const word = (m, k, x, y, z, w, h, d, blank) => { const row = 30 + Math.floor(k / 3), u0 = k % 3 / 3, u1 = u0 + 1 / 3, v1 = 1 - row / 32 - .004, v0 = v1 - .0235, a = [x, y, z + d * w / 2], b = [x, y, z - d * w / 2]; m.quad(b, a, [a[0], y + h, a[2]], [b[0], y + h, b[2]], 0xffffff, 5, blank ? [0, 0, 0, 0].map(() => [u0 + .004, (v0 + v1) / 2]) : [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], [1, 1]); }; // blank: only the green of the sign
+    // an arrow like the ones on the road: a shaft and a pointed head, straight on (0) or to one side. a counts to the driver's right, b upwards
+    const arrow = (m, x, y, z, d, turn) => { const k = turn || 1, tri = (...P) => { for (const [a, b] of P) m.vx([x, y + b, z + d * k * a], [-d, 0, 0], WH, 2); }, bar = (a0, a1, b0, b1) => tri([a0, b0], [a1, b0], [a1, b1], [a0, b0], [a1, b1], [a0, b1]);
+      if (turn) { bar(-.42, -.2, 0, .82); bar(-.42, .22, .6, .82); tri([.2, .33], [.78, .71], [.2, 1.09]); } else { bar(-.11, .11, 0, .62); tri([-.38, .58], [.38, .58], [0, 1.16]); } };
+    for (const e of ring) {
+      const s0 = e.s0 + 1, s1 = e.s1 - 1, m0 = s0 + 9, m1 = s1 - 9, P = (s, o) => M.at(e, s, o), at = (s, o, fn) => { const p = P(s, o); put(p.x, p.z, p.h, fn); }, hard = (s, o, hx, hz, H) => { const p = P(s, o); solid(p.x, p.z, hx, hz, p.h, H); }, river = s => { const p = P(s, 0); return Math.abs(M.riverDist(p.x, p.z)) < M.RW + 9; };
+      for (const d of [-1, 1]) for (let s = e.s0; s < e.s1 - 1; s += 8) { const t = Math.min(s + 8, e.s1); if (!river(s) && !river(t)) strip(e, s, t, d > 0 ? 11.9 : -OUT, d > 0 ? OUT : -11.9, -.002, AS, 0); }
+      const line = (o, w, a, b, col) => strip(e, a, b, o - w / 2, o + w / 2, .034, col, 4, 12); for (const d of [-1, 1]) { line(d * 1.3, .2, s0, s1, YE); line(d * 11.3, .26, s0, s1, WH); for (let s = s0 + 5; s < s1 - 6; s += 16) line(d * 6.2, .24, s, s + 6, WH); }
+      if (m1 - m0 > 8) {
+        strip(e, m0, m1, -.95, .95, .02, 0x6a6a6c, 0); let i = 0; for (let s = m0; s < m1 - .5; s += 6, i++) { const l = Math.min(6, m1 - s), k = i; hard(s + l / 2, 0, l / 2 + .05, .5, 1.1); at(s + l / 2, 0, L => { const m = L.c; m.box(0, 0, 0, l + .12, .28, 1, 0xc4c0b6); m.box(0, .28, 0, l + .12, .75, .44, 0xd2cec4, 0, 0xdedad0); if (k % 2 === 0) for (const d of [-1, 1]) m.box(0, .62, d * .24, .3, .16, .04, 0xffb030, 2); }); }
+        for (const s of [m0, m1]) { hard(s, 0, .7, .7, 1.3); at(s, 0, L => { L.c.box(0, 0, 0, 1.4, 1.25, 1.4, 0xf0b428); L.c.box(0, .5, 0, 1.46, .3, 1.46, DK); }); }
+      }
+      for (let s = m0 + 14; s < m1 - 6; s += 38) { if (river(s)) continue; at(s, 0, L => { const m = L.c; m.box(0, 1, 0, .34, 8.8, .34, 0x8d9094); for (const d of [-1, 1]) { m.box(0, 9.8, d * 1.8, .18, .18, 3.6, 0x8d9094); m.box(0, 9.66, d * 3.7, .46, .18, 1.3, 0xffecc8, 2); L.g.glow(0, .24, d * 5.6, 12, 9.5, [1, .86, .62], .4); } }); for (const d of [-1, 1]) { const a = P(s, d * 17), b = P(s, d * 5.6); prop({ t: 'none', x: a.x, z: a.z, h: 0, lx: b.x, lz: b.z }); } }
+      // the rails: open at driveways, jumps and where a hidden car needs the way, and in the country with long gaps, so that one can still drive out into the fields
+      for (const d of [-1, 1]) for (let s = s0 + 10; s < s1 - 12; s += 4) { const c = P(s + 2, d * (OUT + .35)), z = M.zoneAt(c.x, c.z); if (river(s) || river(s + 4) || (z === 'farm' || z === 'green') && (s + e.id * 37 + d * 30 + 300) % 120 > 70 || onWay(c.x, c.z, 3) || open.some(q => Math.hypot(q[0] - c.x, q[1] - c.z) < 9) || ramps.some(q => Math.hypot(q.x - c.x, q.z - c.z) < 26)) continue; hard(s + 2, d * (OUT + .35), 2.05, .2, .9); at(s + 2, d * (OUT + .35), L => { const m = L.c; m.box(0, 0, 0, .14, .72, .2, 0x8d9094); m.box(0, .44, -d * .14, 4.1, .3, .1, ST); m.box(0, .57, -d * .2, 4.1, .05, .04, 0xdfe3e5); }); }
+      // signs over the road, for both ways: straight on, and where the next side road leads
+      const len = m1 - m0, spots = len > 170 ? [m0 + 62, m1 - 62] : len > 80 ? [(m0 + m1) / 2] : []; for (const s of spots) { if (river(s - 6) || river(s + 6)) continue; const half = OUT + 1, B = [];
+        for (const d of [-1, 1]) { const f = d > 0, n = M.nodes[f ? e.b : e.a], p = P(f ? e.len - 3 : 3), h0 = f ? p.h : p.h + Math.PI, side = n.arms.filter(a => a.e.kind !== 'hwy').map(a => ({ a, t: Math.sin(a.ang - h0) })).sort((p, q) => q.t - p.t)[0]; if (side) { const k = leads(side.a); B.push([d, 9.2, k, side.t > 0 ? 1 : -1], [d, 3.7, ahead(n, e, f, k), 0]); } else B.push([d, 6.4, ahead(n, e, f, -1), 0]); }
+        for (const d of [-1, 1]) hard(s, d * half, .4, .4, 8); at(s, 0, L => { const m = L.c; for (const d of [-1, 1]) m.box(0, 0, d * half, .5, 8, .5, ST); for (const y of [6.6, 7.8]) m.box(0, y, 0, .28, .24, half * 2, ST); for (let z = -half + 1; z < half; z += 2.2) m.box(0, 6.7, z, .12, 1.2, .12, ST);
+          for (const [d, o, k, turn] of B) { const x = -d * .32, z = d * o, y = 6, w = 5, h = 2.7; m.box(x, y, z, .18, h, w + .24, WH); m.box(x - d * .05, y + .1, z, .18, h - .2, w, GREEN, 4); word(m, k, x - d * .16, y + .1, z, w, h - .2, d, 1); word(m, k, x - d * .18, y + 1.42, z, w - .2, .95, d); arrow(m, x - d * .19, y + .2, z, d, turn); } }); }
+      // arrows on the ground before a crossing
+      if (e.len > 90) for (const d of [-1, 1]) for (const t of [20, 42]) for (const o of [3.7, 8.8]) { if (M.nodes[d > 0 ? e.b : e.a].arms.length < 3) continue; at(d > 0 ? s1 - t : s0 + t, d * o, L => { const s = L.s; s.flat(d > 0 ? -2.4 : -1, d > 0 ? 1 : 2.4, -.13, .13, .04, WH, 4); const q = [[1, -.5], [1, .5], [2.6, 0]].map(v => [d * v[0], .04, d * v[1]]); for (const v of [q[0], q[2], q[1]]) s.vx(v, [0, 1, 0], WH, 4); }); }
+    }
+  },
+};

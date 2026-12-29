@@ -96,9 +96,6 @@ const GFX = (() => {
     o=vec4(0.);
     #else
     int m=int(vC.a+.5), m0=m;
-    #ifdef CUT
-    if(vW.y>1.2){ vec3 ab=focus-eye; float t=clamp(dot(vW-eye,ab)/dot(ab,ab),0.,1.); float r=distance(vW,eye+ab*t); if(t<.985 && r<7.5){ if(fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))))>(r-5.8)/1.7) discard; } }
-    #endif
     #ifdef SKY
     { vec3 d=normalize(vW-eye); float u=max(d.y,0.); vec3 c=mix(fogC,mix(horC,skyC,pow(u,.4)),smoothstep(-.01,.16,d.y)); float k=pow(max(dot(d,sunD),0.),500.)*8.+pow(max(dot(d,sunD),0.),12.)*.35; c+=sunC*k; vec2 q=d.xz/(d.y+.14); float cl=smoothstep(.46,.78,fbm(q*1.3+4.)*.75+fbm(q*3.7)*.3)*smoothstep(.02,.2,d.y); c=mix(c,horC*.75+sunC*.16+.02*emis,cl*.8); o=vec4(c,1.); }
     #else
@@ -247,7 +244,7 @@ const GFX = (() => {
   const NAMES = ['VP', 'M', 'time', 'eye', 'focus', 'tint', 'tex', 'noi', 'wet', 'rain', 'emis', 'winLit', 'fogD', 'sunD', 'sunC', 'skyC', 'horC', 'gndC', 'fogC', 'lampC', 'res', 'refl', 'headP', 'headD', 'shad', 'lvA', 'lvC'];
   // One source, several small programs: only the ones that need it pay for discard, sky or reflections.
   const make = defs => { const p = gl.createProgram(), H = '#version 300 es\n' + defs.map(d => `#define ${d}\n`).join('') + (defs.includes('REFL') ? '#define BRICK false\n' : '#define BRICK true\n'); gl.attachShader(p, sh(gl.VERTEX_SHADER, H + VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, H + FS)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p)); const U = { p }; for (const k of NAMES) U[k] = gl.getUniformLocation(p, k); U.lamps = gl.getUniformLocation(p, 'lamps[0]'); return U; };
-  const PR = { item: make(['ITEM']), wall: make(['WALL']), cut: make(['WALL', 'CUT']), ground: make(['GROUND']), soft: make(['GROUND', 'SOFT']), refl: make(['REFL', 'WALL']), blend: make(['BLEND']), sky: make(['SKY']), studio: make(['ITEM', 'STUDIO']), glass: make(['BLEND', 'STUDIO']), shadow: make(['SHADOW']) };
+  const PR = { item: make(['ITEM']), wall: make(['WALL']), ground: make(['GROUND']), soft: make(['GROUND', 'SOFT']), refl: make(['REFL', 'WALL']), blend: make(['BLEND']), sky: make(['SKY']), studio: make(['ITEM', 'STUDIO']), glass: make(['BLEND', 'STUDIO']), shadow: make(['SHADOW']) };
   { // tiling noise, computed once: r = value noise, g = four octaves of it. 64 cells across.
     const N = 512, px = new Uint8Array(N * N * 4), lat = new Float32Array(64 * 64); let sd = 7; for (let i = 0; i < 4096; i++) lat[i] = (sd = sd * 16807 % 2147483647) / 2147483647;
     const v = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); const L = (a, b) => lat[(a & 63) + (b & 63) * 64]; return (L(i, j) * (1 - f) + L(i + 1, j) * f) * (1 - g) + (L(i, j + 1) * (1 - f) + L(i + 1, j + 1) * f) * g; };
@@ -381,7 +378,7 @@ const GFX = (() => {
     gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, T.sh.t); gl.activeTexture(gl.TEXTURE0);
     if (wet) { gl.bindFramebuffer(gl.FRAMEBUFFER, T.m.f); gl.viewport(0, 0, T.m.w, T.m.h); clear(); use(PR.refl, mul(VP, new Float32Array([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]))); world(s.mirror); items(true); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.m.t); gl.activeTexture(gl.TEXTURE0); }
     // nearest things first, so hidden pixels are never shaded
-    gl.bindFramebuffer(gl.FRAMEBUFFER, T.c); gl.viewport(0, 0, w, h); clear(); use(s.studio ? PR.studio : PR.item, VP); items(); use(s.cut ? PR.cut : PR.wall, VP); world(s.walls); use(PR.ground, VP); world(s.ground); if (s.soft) { use(PR.soft, VP); s.soft.draw(); }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, T.c); gl.viewport(0, 0, w, h); clear(); use(s.studio ? PR.studio : PR.item, VP); items(); use(PR.wall, VP); world(s.walls); use(PR.ground, VP); world(s.ground); if (s.soft) { use(PR.soft, VP); s.soft.draw(); }
     if (!s.cut) { use(PR.sky, VP); gl.depthMask(false); gl.uniformMatrix4fv(U.M, false, model(...s.eye)); sky.draw(); }
     use(PR.blend, VP); gl.enable(gl.BLEND); gl.depthMask(false); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); for (const it of s.blobs || []) { gl.uniformMatrix4fv(U.M, false, it.m); it.buf.draw(); } gl.uniformMatrix4fv(U.M, false, I); if (s.studio) { use(PR.glass, VP); for (const it of s.glass || []) { gl.uniformMatrix4fv(U.M, false, it.m); it.buf.draw(); } gl.uniformMatrix4fv(U.M, false, I); } if (s.skid) s.skid.draw(); gl.blendFunc(gl.ONE, gl.ONE); for (const b of s.glows) b.draw(); for (const it of s.glowItems) { gl.uniformMatrix4fv(U.M, false, it.m); it.buf.draw(); }
     gl.uniformMatrix4fv(U.M, false, I); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); if (s.dyn) s.dyn.draw();

@@ -86,6 +86,7 @@ const CARS = (() => {
       for (const x of [-.5, .5]) for (let i = 0; i < 9; i++) m.box(x * (1 - i / 8), .95 + i * .11, 0, .07, .1, .05, 0x3a3d42); for (let y = 1.95; y < 7; y += .16) m.box(0, y, 0, (y * 6.25 | 0) & 1 ? .09 : .04, .15, (y * 6.25 | 0) & 1 ? .04 : .09, 0x4a4e54); m.box(0, 1.8, 0, .16, .2, .1, 0xc08a1a);
     });
     // the blue light of nitrous: two flames out of the back and a glow on the road
+    props.sweep = mk(m => { for (const [w, k] of [[26, .34], [13, .3]]) m.beam(1, 84, 0, w, 0, k); }); props.sweepG = mk(m => m.beam(6, 92, 0, 34, 0, .3)); // the light of the lighthouse
     props.flame = mk(m => { for (const z of [-.5, .5]) { m.glow(-2.75, .4, z, 1.15, .3, [.25, .75, 1], 1.6); m.glow(-2.5, .42, z, .6, .2, [.85, .97, 1], 1.8); } m.glow(-3, .2, 0, 2.6, 1.9, [.1, .5, 1], .75); });
     props.fire = mk(m => { const F = (z, L, r, y, col) => { const n = 10, R2 = [[-2.15, r * .55], [-2.15 - L * .3, r], [-2.15 - L * .65, r * .6], [-2.15 - L, .01]], G2 = []; for (let k = 0; k <= n; k++) { const a = k / n * 6.2832; G2.push(R2.map(([x, q]) => [x, y + Math.sin(a) * q, z + Math.cos(a) * q])); } m.grid(G2, () => [col, 2]); }; for (const z of [-.5, .5]) { F(z, 2.1, .2, .42, 0x1f9dff); F(z, 1.1, .13, .56, 0xd8f4ff); } });
     // two nitrous bottles beside the car
