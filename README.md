@@ -40,7 +40,7 @@ Gas: `gas` on each car in a save is how full its tank is (0 to 1). The stations 
 
 Nitrous: `nos` on each car in a save is its level (0 to 3); `NOS` in game.js says how long a bottle lasts and how strong it is. N on a keyboard.
 - `tools/homes.js` draws the living rooms (`img/<home>-<light>.webp`), `tools/apartment.js` the first one, `tools/outside.js` the pictures from the outside (`img/out-<home>.webp`)
-- `js/models.js` the 21 cars as 3D models in three levels of detail, and the spoilers from the workshop (`spoiler`). Liveries are drawn by the paint shader in `js/gl.js` (`livery`). The most detailed one is built in the background while you look at the car
+- `js/models.js` the 26 cars as 3D models in three levels of detail, and the spoilers from the workshop (`spoiler`). Liveries are drawn by the paint shader in `js/gl.js` (`livery`). The most detailed one is built in the background while you look at the car. In a car, `soft()` draws a patch with rounded top corners and `spare()` a spare wheel. Cars taken out of the game are listed in `OLD` in `js/game.js`, so that a save with one gets the car that replaced it
 - `js/game.js` driving, traffic, races, jobs and the scenes at the garage at home and at the three dealers: City Motors (tuners, in the city), Hilltop Cars (SUVs, upstate) and Belmont Cars (luxury, in the residential area). Henry sends the jobs as messages (`HENRY`, `OFFER`). Balance lives in `RACES`, `JOBS` and `CARS.list`.
 - `js/daytime.js` clock and light for each hour, `js/weather.js` sun and rain (how often and how long)
 - `img/home-*.webp` the apartment in five kinds of light, drawn by `tools/apartment.js`

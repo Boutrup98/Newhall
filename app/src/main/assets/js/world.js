@@ -358,9 +358,9 @@ const W = (() => {
   // All three dealers are the same pavilion on the same plot, so that you know one when you see it: a wide flat roof, a glass front,
   // a strip on both sides of the way in, and cars for sale beside it. The materials, and how the cars stand, belong to the cars they sell.
   const LOOKS = {
-    Tuner: { sign: 0, glow: [.12, .7, 1], accent: 0x2fc4ff, roof: 0x3a3d46, edge: 0x1d1f25, wall: 0x2c2f37, post: 0x1d1f25, lot: 0x3b3c42, plate: 0x33353c, ring: 0x1d1f25, strip: 'light', spots: 'lines', cars: [['kite', 0], ['sora', 1], ['ronin', 4], ['hayate', 2], ['strom', 6], ['oni', 3]] },
-    SUV: { sign: 2, glow: [1, .7, .36], accent: 0xffb648, roof: 0x4f7034, edge: 0x7d4f28, wall: 0x8a7a66, post: 0x6b4220, lot: 0x7a6a50, plate: 0x857457, ring: 0x6b4220, strip: 'rocks', spots: 'logs', cars: [['block', 7], ['tarn', 0], ['berg', 4], ['highland', 2], ['orso', 1]] },
-    Luxury: { sign: 7, glow: [1, .85, .6], accent: 0xffe2b0, roof: 0x9b9993, edge: 0xe4e2dc, wall: 0xdcd9d2, post: 0x23262b, lot: 0x8c8983, tile: 1, plate: 0xa8a59e, ring: 0xecebe6, strip: 'pool', spots: 'round', cars: [['monarch', 5], ['kurve', 0], ['tourer', 2], ['saetta', 6]] },
+    Tuner: { sign: 0, glow: [.12, .7, 1], accent: 0x2fc4ff, roof: 0x3a3d46, edge: 0x1d1f25, wall: 0x2c2f37, post: 0x1d1f25, lot: 0x3b3c42, plate: 0x33353c, ring: 0x1d1f25, strip: 'light', spots: 'lines', cars: [['kite', 4], ['sora', 1], ['ronin', 6], ['hayate', 2], ['tsubame', 5], ['oni', 3]] },
+    SUV: { sign: 2, glow: [1, .7, .36], accent: 0xffb648, roof: 0x4f7034, edge: 0x7d4f28, wall: 0x8a7a66, post: 0x6b4220, lot: 0x7a6a50, plate: 0x857457, ring: 0x6b4220, strip: 'rocks', spots: 'logs', cars: [['block', 7], ['tarn', 0], ['berg', 4], ['highland', 2], ['orso', 1], ['warden', 6]] },
+    Luxury: { sign: 7, glow: [1, .85, .6], accent: 0xffe2b0, roof: 0x9b9993, edge: 0xe4e2dc, wall: 0xdcd9d2, post: 0x23262b, lot: 0x8c8983, tile: 1, plate: 0xa8a59e, ring: 0xecebe6, strip: 'pool', spots: 'round', cars: [['monarch', 5], ['kurve', 0], ['celeste', 3], ['saetta', 6]] },
   };
   const ringF = (m, u, v, r0, r1, y, col, mt = 4, n = 36) => { for (let i = 0; i < n; i++) { const q = (r, k) => [u + Math.cos(k / n * 6.2832) * r, y, v + Math.sin(k / n * 6.2832) * r]; m.quad(q(r0, i + 1), q(r1, i + 1), q(r1, i), q(r0, i), col, mt); } };
   const ROUND = [[-20, 6], [-12.4, 6], [12.4, 6], [20, 6]], BAYS = [[-20.2, 6], [-15.8, 6], [-11.4, 6], [11.4, 6], [15.8, 6], [20.2, 6]];

@@ -3,9 +3,9 @@
 const CARS = (() => {
   // Everything about how a car drives and what it costs. top m/s (shown times 4), acc m/s2, grip and turn for the corners
   const N = { // price, top, acc, grip, turn
-    pico: [1800, 34, 9.5, 6.6, 2.4], kite: [3200, 36, 10.5, 6.4, 2.5], sora: [4800, 38, 11.5, 7.2, 2.5], dt: [6500, 39, 12, 7.2, 2.35], strom: [8500, 41, 13, 7.4, 2.4], hayate: [9800, 41.5, 13.5, 7.3, 2.45], oni: [13500, 44, 15.5, 8, 2.45], ronin: [15500, 45, 15.5, 7.6, 2.4],
-    berg: [11000, 38, 12, 6.4, 2.2], tarn: [14000, 40, 13, 6.8, 2.25], block: [19000, 35, 10.5, 5.9, 2.1], highland: [24000, 40, 12.5, 6.4, 2.15], orso: [32000, 44, 15.5, 7.2, 2.25],
-    grand: [18000, 44, 14.5, 7.4, 2.35], regent: [22000, 42, 13, 6.9, 2.2], salon: [26000, 45, 15, 7.6, 2.3], monarch: [34000, 43, 13.5, 6.8, 2.15], tourer: [38000, 46, 15.5, 7.5, 2.3], kurve: [45000, 48, 18, 8.6, 2.5], lince: [62000, 49.5, 18.5, 8.6, 2.5], saetta: [85000, 52, 20, 8.9, 2.5],
+    pico: [1800, 34, 9.5, 6.6, 2.4], kite: [3200, 36, 10.5, 6.4, 2.5], sora: [4800, 38, 11.5, 7.2, 2.5], dt: [6500, 39, 12, 7.2, 2.35], gekko: [7500, 40, 12.5, 7.3, 2.45], strom: [8500, 41, 13, 7.4, 2.4], hayate: [9800, 41.5, 13.5, 7.3, 2.45], tengu: [12000, 43, 15.5, 8.2, 2.5], oni: [13500, 44, 15.5, 8, 2.45], tsubame: [14500, 44.5, 15.5, 8.2, 2.55], ronin: [15500, 45, 15.5, 7.6, 2.4],
+    berg: [11000, 38, 12, 6.4, 2.2], tarn: [14000, 40, 13, 6.8, 2.25], block: [19000, 35, 10.5, 5.9, 2.1], warden: [16000, 36, 11, 6.1, 2.15], summit: [21000, 42, 13.5, 6.8, 2.25], highland: [24000, 40, 12.5, 6.4, 2.15], orso: [32000, 44, 15.5, 7.2, 2.25],
+    grand: [18000, 44, 14.5, 7.4, 2.35], regent: [22000, 42, 13, 6.9, 2.2], monarch: [34000, 43, 13.5, 6.8, 2.15], kurve: [45000, 48, 18, 8.6, 2.5], lince: [62000, 49.5, 18.5, 8.6, 2.5], saetta: [85000, 52, 20, 8.9, 2.5], falke: [120000, 54, 21, 9.1, 2.55], celeste: [180000, 57, 22.5, 9, 2.45],
   }, list = {}, BEST = { top: 52, acc: 20, grip: 8.9 };
   for (const m of MODELS.list) { const [price, top, acc, grip, turn] = N[m.k]; list[m.k] = { name: m.make + ' ' + m.name, body: m.k, kind: m.kind, paint: m.paint, price, top, acc, grip, turn }; }
   const forSale = kind => Object.keys(list).filter(k => list[k].kind === kind).sort((a, b) => list[a].price - list[b].price);

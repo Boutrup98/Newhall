@@ -6,7 +6,7 @@ const G = {
   S: null, mode: 'title', t: 0, cam: { h: 0, x: 0, z: 0, k: 1 }, inp: { steer: 0, gas: 0, brake: 0, hand: 0 }, p: null, traffic: [], puffs: [], skids: [], mission: null, race: null, bars: [], flying: [], waypoint: null, route: null, lane: null, past: [], show: null, flat: false, cut: null, routeT: 0, shake: 0, hot: [1, .14, .02], wrecks: [],
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.race && this.race.bet ? { ...this.S, money: this.S.money + this.race.bet.stake } : this.S) /* a high stakes race that is cut off is not lost */); } catch (e) {} },
   load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } },
-  fresh() { return { v: MAPV, time: 18, wx: WX.fresh(), money: 500, jobs: 0, cars: [{ k: 'pico', paint: 5, cond: 100 }], cur: 0, homes: [0], at: 0, edges: [], ramps: [], done: {}, fans: 0, posts: [], sound: true, music: true, theme: 'orange', level: 'normal' }; }
+  fresh() { return { v: MAPV, time: 18, wx: WX.fresh(), money: 500, jobs: 0, cars: [{ k: 'pico', paint: 0, cond: 100 }], cur: 0, homes: [0], at: 0, edges: [], ramps: [], done: {}, fans: 0, posts: [], sound: true, music: true, theme: 'orange', level: 'normal' }; }
 };
 // The five in a high stakes race. Their cars are never faster than yours (cap), so that the driving decides
 const ROLLERS = [['lince', 5, .97, 1, 1, 8, 5, 3, 6], ['monarch', 7, .95, 3, 1, 8, 2, 2, 3], ['oni', 2, .94, 5, 7, 7, 5, 4, 4], ['kurve', 1, .92, 2, 7, 4, 3, 3, 1], ['ronin', 0, .9, 6, 7, 2, 5, 4, 2]];
@@ -72,7 +72,7 @@ const spark = (x, y, z) => G.puffs.length < 110 && G.puffs.push({ x, y, z, vx: (
 // Traffic -----------------------------------------------------
 const lane = (e, f, s, o) => MAP.at(e, f ? s : e.len - s, f ? o : -o); // s along the way you drive, o to the right
 // who drives where: off-roaders upstate, expensive cars among the houses
-const EVERYDAY = ['pico', 'pico', 'kite', 'strom', 'dt', 'sora', 'regent', 'berg', 'tarn'], TRAFFIC = { city: [...EVERYDAY, 'hayate', 'grand', 'salon'], lux: ['monarch', 'tourer', 'salon', 'grand', 'regent', 'hayate', 'monarch', 'tourer', 'kurve', 'strom', 'berg'], farm: [...EVERYDAY, 'block', 'block', 'berg', 'tarn', 'highland'], res: [...EVERYDAY, 'regent', 'monarch', 'tourer', 'highland', 'salon'] };
+const EVERYDAY = ['pico', 'pico', 'kite', 'strom', 'dt', 'sora', 'regent', 'berg', 'tarn'], TRAFFIC = { city: [...EVERYDAY, 'gekko', 'hayate', 'tengu', 'tsubame', 'grand'], lux: ['monarch', 'summit', 'grand', 'regent', 'hayate', 'monarch', 'grand', 'kurve', 'strom', 'berg'], farm: [...EVERYDAY, 'block', 'warden', 'warden', 'berg', 'tarn', 'summit'], res: [...EVERYDAY, 'regent', 'monarch', 'highland', 'summit', 'grand'] };
 function spawnTraffic(t, far) {
   const p = G.p, E = W.edgesNear(p.x, p.z, 190); for (let k = 0; k < 14 && E.length; k++) { const e = E[Math.floor(Math.random() * E.length)], z = MAP.at(e, e.len / 2); if (e.kind === 'lane' && Math.random() < .6 || e.kind === 'res' && Math.random() < .35 || e.s1 - e.s0 < 14) continue; const f = Math.random() < .5; if (shut(e, f)) continue; const s = e.s0 + 4 + Math.random() * (e.s1 - e.s0 - 8), o = e.lanes[Math.floor(Math.random() * e.lanes.length)], q = lane(e, f, s, o), d = Math.hypot(q.x - p.x, q.z - p.z); if (d < (far ? 100 : 35) || d > 200 || G.traffic.some(c => c !== t && c.live && Math.abs(c.x - q.x) + Math.abs(c.z - q.z) < 14)) continue; Object.assign(t, mkCar(any(TRAFFIC[MAP.zoneAt(q.x, q.z)] || TRAFFIC.city), Math.floor(Math.random() * 8), q.x, q.z, f ? q.h : q.h + Math.PI), { e, f, d: s, o, sp: e.sp * (.85 + Math.random() * .3), v: e.sp * .8, ox: 0, oz: 0, rx: q.x, rz: q.z, turn: null, knock: 0, live: true }); return; } t.live = false;
 }
@@ -243,7 +243,7 @@ const roadLen = t => MAP.length(W.gps(W.loc.garage.x, W.loc.garage.z, t.x, t.z))
 const any = a => a[Math.floor(Math.random() * a.length)], cname = k => CARS.list[k].name;
 // What a job needs: Henry writes about it first, and it starts when you say yes
 const OFFER = {
-  delivery() { const t = spot(260, 1350, W.loc.garage), d = roadLen(t); return { type: 'delivery', car: any(['strom', 'hayate', 'regent', 'grand', 'salon', 'kurve']), paint: Math.floor(Math.random() * 8), t, d, base: 450 + d * .5 }; },
+  delivery() { const t = spot(260, 1350, W.loc.garage), d = roadLen(t); return { type: 'delivery', car: any(['strom', 'hayate', 'regent', 'grand', 'kurve']), paint: Math.floor(Math.random() * 8), t, d, base: 450 + d * .5 }; },
   pickup() { const t = spot(260, 1200, W.loc.garage), d = roadLen(t); return { type: 'pickup', car: any(['dt', 'berg', 'sora', 'block', 'tarn']), paint: Math.floor(Math.random() * 8), t, d, base: 550 + d * .5 }; },
   locate() { const t = any(W.alleys.filter(a => dist(a, W.loc.garage) > 130 && dist(a, W.loc.garage) < 1300 && dist(a, G.lastFind || { x: -999, z: 0 }) > 60)); G.lastFind = t; return { type: 'locate', car: any(['ronin', 'oni', 'lince', 'monarch']), paint: 4 + Math.floor(Math.random() * 3), t: { x: t.x, z: t.z, h: t.h, name: W.nearestEdge(t.x, t.z).e.name }, base: 1100 }; },
 };
@@ -394,7 +394,7 @@ function stepScene(dt) {
 }
 function newGame() { G.S = G.fresh(); start(); G.save(); driveOut(); UI.help(); }
 // cars from before version 0.19 become the new car closest to them
-const OLD = { pomelo: 'pico', kestrel: 'sora', dorado: 'ronin', sable: 'strom', vanta: 'lince' };
+const OLD = { salon: 'kurve', tourer: 'kurve', pomelo: 'pico', kestrel: 'sora', dorado: 'ronin', sable: 'strom', vanta: 'lince' };
 function resume() { const S = G.S = G.load(); for (const c of S.cars) c.k = OLD[c.k] || c.k; if (S.offer && !CARS.list[S.offer.car]) S.offer = null; delete S.cap; if (S.done && S.done.pink) { S.done.r5 = S.done.r5 || S.done.pink; delete S.done.pink; } S.homes = S.homes || [0]; S.at = S.at || 0; if (S.fans === undefined) { S.posts = []; S.fans = 60 * (S.jobs || 0); for (const k in LIKED) if ((S.done || {})[k]) S.fans += LIKED[k] * (1 + (S.done[k] - 1) * .5); S.fans = Math.round(S.fans / 10) * 10; } if (S.time === undefined) S.time = 18; if ((S.v || 0) < MAPV) { S.v = MAPV; S.edges = []; S.ramps = []; S.done = {}; } SND.set(S.sound, S.music); start(); NOTES.arrive(); G.save(); driveOut(); }
 // Camera and frame --------------------------------------------------------------------
 function snapCam() { G.cam.h = G.p.h; G.cam.x = G.p.x; G.cam.z = G.p.z; G.cam.up = undefined; }
