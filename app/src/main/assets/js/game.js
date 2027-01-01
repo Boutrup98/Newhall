@@ -32,12 +32,12 @@ function rivals(id, bet) {
   const opp = cars.map((k, i) => [k, P[i], Q.skill[i], any(CARS.LIVERIES, .2), among([0, 4, 7].filter(c => c !== P[i])), Math.floor(Math.random() * CARS.RIMS.length), any(CARS.SPOILERS, .25), any(CARS.KITS, .35), any(CARS.NEON, .35)]); opp.forEach(o => CARS.fetch(o[0])); return lineup = { id, bet: !!bet, opp };
 }
 // Cars ----------------------------------------------------------------------
-const HURT = .65; // how much a crash damages a car: 1 is hard
+const hurt = () => G.race ? .65 * .4 : .65; // how much a crash damages a car: 1 is hard
 function mkCar(k, paint, x, z, h) { const s = CARS.list[k]; return { k, s: { ...s }, paint, x, z, h, y: 0, vx: 0, vz: 0, vy: 0, w: 0, cond: 100, roll: 0, pitch: 0, lean: 0, slip: 0, air: 0, wheel: 0 }; }
-function ownCar(x, z, h) { const o = G.S.cars[G.S.cur]; CARS.fetch(o.k); const c = mkCar(o.k, o.paint, x, z, h); c.s.acc *= 1 + .12 * (o.eng || 0); c.s.top *= 1 + .05 * (o.eng || 0); c.s.grip *= 1 + .1 * (o.tyre || 0); c.cond = o.cond; c.own = o; c.lv = CARS.livery(o.k, o.livery, o.paint, o.lcol); return c; }
+function ownCar(x, z, h) { const o = G.S.cars[G.S.cur]; CARS.fetch(o.k); const c = mkCar(o.k, o.paint, x, z, h); c.s.acc *= 1 + .12 * (o.eng || 0); c.s.top *= 1 + .04 * (o.eng || 0); c.s.grip *= 1 + .1 * (o.tyre || 0); c.cond = o.cond; c.own = o; c.lv = CARS.livery(o.k, o.livery, o.paint, o.lcol); return c; }
 // How hard a car brakes, in m/s2 on a dry road: better tyres stop sooner
 const braking = s => 20 * (.6 + .4 * s.grip / 7.4), wetBrake = () => .55 + .45 * WX.grip();
-const KMH = 3.6; // metres per second to the number on the speedometer
+const kmh = v => 3.6 * (v + .0083 * Math.max(0, v - 28) ** 2); // metres per second to the number on the speedometer. True up to 100 km/h; above that the number climbs faster than the car, because seen from above real high speeds look too fast
 const speed = c => Math.hypot(c.vx, c.vz);
 function stepCar(c, i, dt, assist) {
   const f = [Math.cos(c.h), Math.sin(c.h)], r = [-f[1], f[0]]; let vf = c.vx * f[0] + c.vz * f[1], vl = c.vx * r[0] + c.vz * r[1]; const s = c.s, g = W.ground(c.x, c.z), off = c.off2 || 0, onG = c.y <= g + .06;
@@ -71,12 +71,12 @@ function collide(c) {
     };
     W.near(x, z).forEach(test); G.bars.forEach(test); G.wrecks.forEach(test);
   }
-  if (hit > 6) { const d = (hit - 5) * .55 * HURT; c.cond = Math.max(0, c.cond - d); for (let k = 0; k < 5; k++) spark(c.hx, c.y + .8, c.hz); if (c === G.p) { G.shake = Math.min(.8, hit * .035); SND.fx('hit'); } }
+  if (hit > 6) { const d = (hit - 5) * .55 * hurt(); c.cond = Math.max(0, c.cond - d); for (let k = 0; k < 5; k++) spark(c.hx, c.y + .8, c.hz); if (c === G.p) { G.shake = Math.min(.8, hit * .035); SND.fx('hit'); } }
 }
 function carCar(a, b, mb = 1) {
   for (const p of [1.35, -1.35]) for (const q of [1.35, -1.35]) {
     const ax = a.x + Math.cos(a.h) * p, az = a.z + Math.sin(a.h) * p, bx = b.x + Math.cos(b.h) * q, bz = b.z + Math.sin(b.h) * q; let dx = ax - bx, dz = az - bz, d = Math.hypot(dx, dz) || .01; if (d > 2.35 || Math.abs((a.y || 0) - (b.y || 0)) > 1.4) continue; dx /= d; dz /= d; const pen = 2.35 - d, t = mb / (1 + mb);
-    a.x += dx * pen * t; a.z += dz * pen * t; b.x -= dx * pen * (1 - t); b.z -= dz * pen * (1 - t); const rv = (a.vx - b.vx) * dx + (a.vz - b.vz) * dz; if (rv < 0) { const j = -1.3 * rv / (1 + 1 / mb); a.vx += j * dx; a.vz += j * dz; b.vx -= j / mb * dx; b.vz -= j / mb * dz; b.knock = 1.4; if (rv < -5) { for (let k = 0; k < 4; k++) spark((ax + bx) / 2, 1, (az + bz) / 2); if (a === G.p) { a.cond = Math.max(0, a.cond + rv * .22 * HURT); G.shake = .3; SND.fx('hit'); } } }
+    a.x += dx * pen * t; a.z += dz * pen * t; b.x -= dx * pen * (1 - t); b.z -= dz * pen * (1 - t); const rv = (a.vx - b.vx) * dx + (a.vz - b.vz) * dz; if (rv < 0) { const j = -1.3 * rv / (1 + 1 / mb); a.vx += j * dx; a.vz += j * dz; b.vx -= j / mb * dx; b.vz -= j / mb * dz; b.knock = 1.4; if (rv < -5) { for (let k = 0; k < 4; k++) spark((ax + bx) / 2, 1, (az + bz) / 2); if (a === G.p) { a.cond = Math.max(0, a.cond + rv * .22 * hurt()); G.shake = .3; SND.fx('hit'); } } }
   }
 }
 const puff = (x, y, z, c, s = 1, l = .7) => G.puffs.length < 90 && G.puffs.push({ x: x + Math.random() - .5, y, z: z + Math.random() - .5, vx: (Math.random() - .5) * 3, vy: 1.5, vz: (Math.random() - .5) * 3, c, s: s * (.6 + Math.random() * .6), l, L: l });
@@ -117,7 +117,7 @@ function keepDry(p) {
 }
 // Too slow over the ramp: the car drops into the hole of a roadwork, loses most of its speed and takes some damage
 function fallIn(p) {
-  const deep = p.y < -.25 && !!W.works.length; if (deep && !p.inHole) { p.vx *= .4; p.vz *= .4; p.cond = Math.max(5, p.cond - 6 * HURT); G.shake = .7; SND.fx('hit'); for (let i = 0; i < 10; i++) puff(p.x, .4, p.z, 0x6b5640, 1.4); } if (deep) p.landed = 0; /* no bonus for this jump */ p.inHole = deep;
+  const deep = p.y < -.25 && !!W.works.length; if (deep && !p.inHole) { p.vx *= .4; p.vz *= .4; p.cond = Math.max(5, p.cond - 6 * hurt()); G.shake = .7; SND.fx('hit'); for (let i = 0; i < 10; i++) puff(p.x, .4, p.z, 0x6b5640, 1.4); } if (deep) p.landed = 0; /* no bonus for this jump */ p.inHole = deep;
 }
 // How much speed you keep when you hit something, and the color of what flies off it
 const SOFT = { fence: .95, fenceB: .95, lantern: .94, sunA: .985, sunB: .985, sunC: .985, volley: .98, boards: .97, tcone: .985, tboard: .97, meter: .98, bags: .985, cartons: .98, fruit: .97, news: .96, cafe: .96, can: .96, steelcan: .95, bins: .95, crate: .95, barrels: .92, pallets: .92, planter: .88 }, BITS = { fence: [0x8a6a4a, 0xb09a7c], fenceB: [0x7c7266, 0xb09a7c], sunA: [0xe2574c, 0xf4efe4], sunB: [0x2f8fa8, 0xf4efe4], sunC: [0xf0b440, 0xf4efe4], boards: [0xe2574c, 0xf0b440], bags: [0x2a2d33, 0xe4e4de], cartons: [0xc9a677], fruit: [0xe8871e, 0xe8871e, 0xc0392b], crate: [0xa87c4c], pallets: [0xa87c4c], planter: [0x4a7a34, 0xe8485c, 0x5a4030], cafe: [0xc8402c, 0xf2eee2], news: [0xe9e6da, 0xe9e6da], mailbox: [0xe9e6da], bins: [0x3f8356], bench: [0x9a6a3c], benchB: [0xb98a58] };
@@ -132,7 +132,7 @@ function startRace(id, bet) { // bet: { stake, pot } in a high stakes race
   P.all = P.len; if (!D.track) P.len -= 26; { const q = W.pathAt(P, P.len); P.end = { x: q.x, z: q.z }; } if (!D.track) P.out = afterFinish(P); // the finish is on the street before the last crossing
   const put = (c, s, o) => { const q = W.pathAt(P, s); c.x = q.x - Math.sin(q.h) * o; c.z = q.z + Math.cos(q.h) * o; c.h = q.h; c.vx = c.vz = c.w = 0; c.y = 0; c.prog = s; c.off = o; return c; };
   G.p = ownCar(0, 0, 0);
-  const slot = i => D.track ? [P.from - 10 - i * 6, i % 2 ? 2.7 : -2.7] : [20 - (i >> 1) * 7, i % 2 ? 2.6 : -2.6]; /* on the track: the places painted on it */ put(G.p, ...slot(D.opp.length)); /* you start at the back */ const L = bet ? { ...level(), cap: 1.01 } : level(); if (bet) G.S.money -= bet.stake; P.line = racingLine(P.pts, L.line, 1); CARS.undress(); const opp = D.opp.map(([k, c, sk, livery, lcol, rim, spoiler, kit, neon], i) => { const a = mkCar(k, c, 0, 0, 0); a.look = { rim, spoiler, kit, neon }; a.lv = CARS.livery(k, livery, c, lcol); CARS.dress(k, a.look); a.skill = sk - (bet && RACES[id].ease || 0); a.stuck = 0; a.s.top = Math.max(a.s.top, G.p.s.top * (L.power + .02)); a.s.acc = Math.max(a.s.acc, G.p.s.acc * L.power); if (L.cap) { a.s.top = Math.min(a.s.top, G.p.s.top * L.cap); a.s.acc = Math.min(a.s.acc, G.p.s.acc * L.cap); } a.vline = lineSpeed(P.line, P.step, a.s, L.corner * sk); a.nr = i; a.lead = L.lead - i * L.gap; a.beat = i * 1.9 + Math.random(); a.lane = [-1, .8, -.3, 1.1, .2][i % 5]; return put(a, ...slot(i)); }); /* rows of two, the fastest in front */
+  const slot = i => D.track ? [P.from - 10 - i * 6, i % 2 ? 2.7 : -2.7] : [20 - (i >> 1) * 7, i % 2 ? 2.6 : -2.6]; /* on the track: the places painted on it */ put(G.p, ...slot(D.opp.length)); /* you start at the back */ const L = bet ? { ...level(), cap: 1.01 } : level(); if (bet) G.S.money -= bet.stake; P.line = racingLine(P.pts, L.line, 1); P.look = racingLine(P.pts, .7, 1); /* for the arrows */ CARS.undress(); const opp = D.opp.map(([k, c, sk, livery, lcol, rim, spoiler, kit, neon], i) => { const a = mkCar(k, c, 0, 0, 0); a.look = { rim, spoiler, kit, neon }; a.lv = CARS.livery(k, livery, c, lcol); CARS.dress(k, a.look); a.skill = sk - (bet && RACES[id].ease || 0); a.stuck = 0; a.s.top = Math.max(a.s.top, G.p.s.top * (L.power + .02)); a.s.acc = Math.max(a.s.acc, G.p.s.acc * L.power); if (L.cap) { a.s.top = Math.min(a.s.top, G.p.s.top * L.cap); a.s.acc = Math.min(a.s.acc, G.p.s.acc * L.cap); } a.vline = lineSpeed(P.line, P.step, a.s, L.corner * sk); a.nr = i; a.lead = L.lead - i * L.gap; a.beat = i * 1.9 + Math.random(); a.lane = [-1, .8, -.3, 1.1, .2][i % 5]; return put(a, ...slot(i)); }); /* rows of two, the fastest in front */
   G.race = { id, D, P, L, bet, opp, t: -3.6, pos: D.opp.length + 1, gate: 0, last: 9 }; G.mode = 'race'; snapCam(); UI.hud(true); UI.hush(); /* no banner: the name is on the right already */
 }
 function progress(c, P) { let bd = 1e9, bs = c.prog, bq; for (let s = c.prog - 6; s < c.prog + 34; s += 2) { if (s < 0 || s > P.len) continue; const q = W.pathAt(P, s), d = Math.hypot(q.x - c.x, q.z - c.z); if (d < bd) bd = d, bs = s, bq = q; } if (bq) bs += clamp((c.x - bq.x) * Math.cos(bq.h) + (c.z - bq.z) * Math.sin(bq.h), -1, 1); c.offTrack = bd; if (bd < 22) c.prog = bs; if (P.len - c.prog < 3) c.prog = P.len; }
@@ -252,7 +252,7 @@ function takePhoto() { // right after a frame is drawn: the part of the picture 
   try { o.getContext('2d').drawImage(c, (c.width - w) / 2, c.height * (G.show ? .1 : .22), w, h, 0, 0, 560, 400); f(o.toDataURL('image/jpeg', .8)); } catch (e) {}
 }
 function topSpeed(p) { // a new top speed is posted when you slow down again
-  const S = G.S, v = speed(p) * KMH; if (!p.own || G.mission) { G.rec = 0; return; } if (v > (S.best || 150) + 10) G.rec = Math.max(G.rec || 0, v); if (!G.rec || v > G.rec * .97) return;
+  const S = G.S, v = kmh(speed(p)); if (!p.own || G.mission) { G.rec = 0; return; } if (v > (S.best || 150) + 10) G.rec = Math.max(G.rec || 0, v); if (!G.rec || v > G.rec * .97) return;
   const k = Math.round(G.rec); G.rec = 0; S.best = k; const n = gain(60); post(k + ' km/h on ' + street, n); UI.toast(k + ' km/h', signed(n) + ' followers'); G.save();
 }
 // Jobs --------------------------------------------------------------------------
@@ -307,7 +307,7 @@ function stepKit(dt) { const S = G.S; if (G.mission) return; if (S.bet) { if (!S
 const ghost = (k, paint, x, z, h) => ({ ...mkCar(k, paint, x, z, h), hx: 2.4, hz: 1.2, cs: Math.cos(h), sn: Math.sin(h), H: 1.4, wreck: 1 });
 // Gas. A tank lasts about ten minutes with your foot down, less in a fast car. Only your own cars use it, and not in a race.
 // Without gas the car still rolls slowly, so that you can always get to a station
-const tank = o => o.gas == null ? 1 : o.gas, thirst = o => (CARS.list[o.k].top / 55) ** 1.5, empty = () => !!(G.p && G.p.own && !G.race && tank(G.p.own) <= 0);
+const tank = o => o.gas == null ? 1 : o.gas, thirst = o => (CARS.list[o.k].top / 51) ** 1.5, empty = () => !!(G.p && G.p.own && !G.race && tank(G.p.own) <= 0);
 const gasPrice = o => Math.ceil((1 - tank(o)) * 50 * thirst(o));
 function useGas(dt) {
   const o = G.p.own, was = o && tank(o); if (!o || G.fill) return; o.gas = Math.max(0, was - dt / 600 * thirst(o) * (G.inp.gas ? 1 : speed(G.p) > 1 ? .3 : 0));
@@ -432,7 +432,7 @@ function hidden(p, c, s, d, h) {
 function chase(dt) {
   const as = GFX.canvas.clientWidth / Math.max(1, GFX.canvas.clientHeight), por = as < 1; G.shake = Math.max(0, G.shake - dt * 1.6); const j = () => (Math.random() - .5) * G.shake * 1.4;
   if (G.mode === 'title' || !G.p || (G.mode === 'menu' && !G.S)) { const a = G.t * .05, c = [2030, 0, 1330]; return { eye: [c[0] + Math.cos(a) * 170, 74, c[2] + Math.sin(a) * 150], at: [c[0] + Math.cos(a + .9) * 40, 0, c[2] + Math.sin(a + .9) * 40], fov: por ? 1.05 : .8 }; }
-  const p0 = G.p, p = ahead > 0 ? { ...p0, x: p0.x + p0.vx * ahead, z: p0.z + p0.vz * ahead, h: p0.h + p0.w * ahead } : p0, v = speed(p), c = G.cam; let hh = p.h; if (p0.slide > 0 && v > 5) hh += wrap(Math.atan2(p.vz, p.vx) - p.h) * p0.slide; /* in a drift you look where the car is going, so that you see it from the side */ c.n = (c.n || 0) + ((p.nosOn ? 1 : 0) - (c.n || 0)) * Math.min(1, 3 * dt); const lead = (.12 - .09 * c.n) * Math.min(1, 26 / Math.max(1, v)) /* never so far that the car ends up behind the speedometer; nitrous: the car jumps ahead on the screen */, vx = p.vx * lead, vz = p.vz * lead; c.h += wrap(hh - c.h) * Math.min(1, 3.4 * dt); c.x += (p.x + vx - c.x) * Math.min(1, 14 * dt); c.z += (p.z + vz - c.z) * Math.min(1, 14 * dt); c.k += (1 + Math.min(v, 48) * .005 /* a little higher at speed. Any more and the car looks slow */ - c.k) * Math.min(1, 1.5 * dt);
+  const p0 = G.p, p = ahead > 0 ? { ...p0, x: p0.x + p0.vx * ahead, z: p0.z + p0.vz * ahead, h: p0.h + p0.w * ahead } : p0, v = speed(p), c = G.cam; let hh = p.h; if (p0.slide > 0 && v > 5) hh += wrap(Math.atan2(p.vz, p.vx) - p.h) * p0.slide; /* in a drift you look where the car is going, so that you see it from the side */ c.n = (c.n || 0) + ((p.nosOn ? 1 : 0) - (c.n || 0)) * Math.min(1, 3 * dt); const lead = (.12 - .09 * c.n) * Math.min(1, 26 / Math.max(1, v)) /* never so far that the car ends up behind the speedometer; nitrous: the car jumps ahead on the screen */, vx = p.vx * lead, vz = p.vz * lead; c.h += wrap(hh - c.h) * Math.min(1, 3.4 * dt); c.x += (p.x + vx - c.x) * Math.min(1, 14 * dt); c.z += (p.z + vz - c.z) * Math.min(1, 14 * dt); c.k += (1 + Math.min(v, 48) * .005 + clamp(v - 30, 0, 26) * .003 /* a little higher at speed. Any more and the car looks slow */ - c.k) * Math.min(1, 1.5 * dt);
   const F = [Math.cos(c.h), Math.sin(c.h)], K = c.k * (por ? 1.28 : 1), B = 18 * K, H = 31 * K, A = (por ? 4 : 7); /* behind a building the camera leans over, so that it looks down on the car: up is 0 as usual, 1 straight from above */ let up = 0; while (up < 1 && hidden(p, F[0], F[1], B * (1 - .93 * up), H)) up += .125; c.up = c.up === undefined ? up : c.up + (up - c.up) * Math.min(1, (up > c.up ? 11 : 1.8) * dt); const Q = B * (1 - .93 * c.up); return { eye: [c.x - F[0] * Q + j(), H + j(), c.z - F[1] * Q + j()], at: [c.x + F[0] * (A - 5.5 * c.up), 0, c.z + F[1] * (A - 5.5 * c.up)], fov: .82, focus: [p.x, p.y + 1, p.z], cut: 1 };
 }
 const flatQ = (a, x, y, z, h, l, w, col, mat, al, ch) => { const c = Math.cos(h), s = Math.sin(h), P = (u, v) => [x + c * u - s * v, y, z + s * u + c * v], q = ch ? [P(-l, -w), P(0, -w * .0), P(-l, w), P(-l * 1.6, 0)] : [P(-l, w), P(l, w), P(l, -w), P(-l, -w)], U = [[-1, -1], [1, -1], [1, 1], [-1, 1]], C = GFX.hex(col); for (const i of [0, 1, 2, 0, 2, 3]) a.push(...q[i], 0, 1, 0, ...C, mat, ...U[i], al, 0); };
@@ -455,10 +455,21 @@ function chevron(a, q, k, C, al, y, e) { // an open arrowhead: two arms that mee
   const c = Math.cos(q.h), n = Math.sin(q.h), P = (u, v) => [q.x + c * u - n * v, y, q.z + n * u + c * v], w = 1.05 + k * .8, t = .95 + k, b = -.35 - k * .2, th = .85 + k * 1.7;
   for (const g of [1, -1]) { const Q = g > 0 ? [P(b, w), P(t, 0), P(t - th, 0), P(b - th, w)] : [P(b - th, -w), P(t - th, 0), P(t, 0), P(b, -w)]; for (const j of [0, 1, 2, 0, 2, 3]) a.push(...Q[j], 0, 1, 0, ...C, 16, e, 0, al, 0); }
 }
+// The arrows turn red when it is time to brake: you are too fast for a corner ahead, by your own brakes, tyres and the rain. Red starts where you should be slower than you are now
+const RED = [1.7, .02, .035]; let braked = false;
+function brakeHere(C, v, room) { // C: the way ahead, { k: how sharp, d: metres to the next point, q: an arrow or nothing }. room: how much more than a careful speed is fine: a race road is free to cut corners on
+  const s = G.p.s, g = WX.grip(), dec = 2 * (braking(s) * wetBrake() * .85 + 2), U = []; let u = 90, l = 0, now = 90;
+  for (let i = C.length - 1; i >= 0; i--) { const k = Math.max(C[i].k, 1e-4); let w = Math.min(90, Math.sqrt(60 * g * s.grip / 8.9 / k)); for (let r = 0; r < 4; r++) w = Math.min(w, .92 * s.turn / (1 + (w / 46) ** 2) / k); U[i] = u = Math.min(room * w, Math.sqrt(u * u + dec * C[i].d)); }
+  for (let i = 0; i < C.length && l < v * .45; l += C[i++].d) now = Math.min(now, U[i]); // half a second to react
+  braked = v > 14 && v > now + (braked ? -1.5 : .5); C.forEach((c, i) => { if (c.q) c.q.red = braked && v > U[i] - 1.5 ? 1 : 0; });
+}
 function guide() { // made again only when an arrow comes or goes, about every 6 m
-  const P = [], GAP = 6; if (G.mode !== 'race' && G.mode !== 'drive') ; else if (G.race) { const R = G.race, e = Math.min(R.P.len, G.p.prog + 95); for (let s = Math.ceil((G.p.prog + 6) / GAP) * GAP; s < e; s += GAP) { const q = W.pathAt(R.P, s), b = W.pathAt(R.P, Math.max(0, s - 1.5)), c = W.pathAt(R.P, Math.min(R.P.len, s + 1.5)); P.push({ x: q.x, z: q.z, h: Math.atan2(c.z - b.z, c.x - b.x) }); } }
-  else if (G.lane) { const L = G.lane; let k = 0, d = 1e9; for (let i = 0; i < L.length && i < 80; i++) { const e = dist(L[i], G.p); if (e < d) d = e, k = i; } for (let i = k + 6; i < L.length && i < k + 95; i++) if (L[i].r % GAP === 0) P.push(L[i]); } 
-  const e = .9 / (G.style ? G.style.expo : 1), n = P.length, q0 = P[0], q1 = P[n - 1], key = n ? [n, q0.x, q0.z, q1.x, q1.z, P[n >> 1].x, P[n >> 1].z, G.hot, e.toFixed(2)].join() : ''; if (key === arrowKey) return; arrowKey = key; const a = []; for (const dark of [1, 0]) P.forEach((q, i) => chevron(a, q, dark ? .16 : 0, dark ? [0, 0, 0] : G.hot, Math.min(1, (n - i) / (n * .5)) * (dark ? .55 : 1), dark ? .26 : .29, dark ? 1 : e));
+  const P = [], GAP = 6; if (G.mode !== 'race' && G.mode !== 'drive') ; else if (G.race) { const R = G.race, e = Math.min(R.P.len, G.p.prog + 95); for (let s = Math.ceil((G.p.prog + 6) / GAP) * GAP; s < e; s += GAP) { const q = W.pathAt(R.P, s), b = W.pathAt(R.P, Math.max(0, s - 1.5)), c = W.pathAt(R.P, Math.min(R.P.len, s + 1.5)); P.push({ x: q.x, z: q.z, s, h: Math.atan2(c.z - b.z, c.x - b.x) }); }
+    if (P.length && G.p.s && R.t > 0) { const T = R.P.look, st = R.P.step, C = []; let j = 0; for (let i = Math.ceil((G.p.prog + 3) / st); i < T.length && i * st < G.p.prog + 190; i++) { const c = { k: T[i].k, d: st, q: null }; if (j < P.length && P[j].s <= i * st) c.q = P[j++]; C.push(c); } brakeHere(C, speed(G.p), 1.5); } }
+  else if (G.lane) { const L = G.lane; let k = 0, d = 1e9; for (let i = 0; i < L.length && i < 80; i++) { const e = dist(L[i], G.p); if (e < d) d = e, k = i; } for (let i = k + 6; i < L.length && i < k + 95; i++) if (L[i].r % GAP === 0) P.push(L[i]);
+    if (P.length && G.p.s) { const C = []; for (let i = k + 3; i < L.length - 1 && i < k + 150; i++) { const a = L[Math.max(0, i - 4)], b = L[Math.min(L.length - 1, i + 4)]; C.push({ k: Math.abs(wrap(b.h - a.h)) / Math.max(1, dist(a, b)), d: 1, q: i >= k + 6 && i < k + 95 && L[i].r % GAP === 0 ? L[i] : null }); } brakeHere(C, speed(G.p), 1.2); } }
+
+  const e = .9 / (G.style ? G.style.expo : 1), n = P.length, q0 = P[0], q1 = P[n - 1], key = n ? [n, q0.x, q0.z, q1.x, q1.z, P[n >> 1].x, P[n >> 1].z, G.hot, e.toFixed(2), P.map(q => q.red ? 1 : 0).join('')].join() : ''; if (key === arrowKey) return; arrowKey = key; const a = []; for (const dark of [1, 0]) P.forEach((q, i) => chevron(a, q, dark ? .16 : 0, dark ? [0, 0, 0] : q.red ? RED : G.hot, Math.min(1, (n - i) / (n * .5)) * (dark ? .55 : 1), dark ? .26 : .29, dark ? 1 : e));
   arrowB.set(a);
 }
 // The car on its own, for the garage and home screens

@@ -1,12 +1,12 @@
 // Car catalogue, low-poly bodies and small prop meshes.
 'use strict';
 const CARS = (() => {
-  // Everything about how a car drives and what it costs. top m/s (shown times KMH), acc m/s2, grip and turn for the corners
+  // Everything about how a car drives and what it costs. top m/s (shown through kmh()), acc m/s2, grip and turn for the corners
   const N = { // price, top, acc, grip, turn
-    pico: [1800, 45, 4.5, 6.6, 2.4], kite: [3200, 47, 4.8, 6.4, 2.5], sora: [4800, 49, 5, 7.2, 2.5], dt: [6500, 50, 5.2, 7.2, 2.35], gekko: [7500, 51, 5.4, 7.3, 2.45], strom: [8500, 52, 5.4, 7.4, 2.4], hayate: [9800, 52.5, 5.7, 7.3, 2.45], tengu: [12000, 53, 6.3, 8.2, 2.5], oni: [13500, 54, 6.3, 8, 2.45], tsubame: [14500, 54.5, 6.4, 8.2, 2.55], ronin: [15500, 55, 6.6, 7.6, 2.4],
-    berg: [11000, 49, 5, 6.4, 2.2], tarn: [14000, 51, 5.3, 6.8, 2.25], block: [19000, 45, 4.5, 5.9, 2.1], warden: [16000, 46, 4.7, 6.1, 2.15], summit: [21000, 54, 5.9, 6.8, 2.25], highland: [24000, 51, 5.2, 6.4, 2.15], orso: [32000, 60, 6.8, 7.2, 2.25],
-    grand: [18000, 59, 6.1, 7.4, 2.35], regent: [22000, 57, 5.7, 6.9, 2.2], monarch: [34000, 58, 5.6, 6.8, 2.15], kurve: [45000, 68, 7.7, 8.6, 2.5], lince: [62000, 70, 8.2, 8.6, 2.5], saetta: [85000, 71, 8.7, 8.9, 2.5], falke: [120000, 73, 9.6, 9.1, 2.55], celeste: [180000, 75, 10.4, 9, 2.45],
-  }, list = {}, BEST = { top: 72, acc: 9.4, grip: 8.9 };
+    pico: [1800, 45, 4.5, 6.6, 2.4], kite: [3200, 46.2, 4.8, 6.4, 2.5], sora: [4800, 47.4, 5.1, 7.2, 2.5], dt: [6500, 48, 5.2, 7.2, 2.35], gekko: [7500, 48.6, 5.4, 7.3, 2.45], strom: [8500, 49.2, 5.5, 7.4, 2.4], hayate: [9800, 49.5, 5.7, 7.3, 2.45], tengu: [12000, 49.8, 6.4, 8.2, 2.5], oni: [13500, 50.4, 6.4, 8, 2.45], tsubame: [14500, 50.7, 6.5, 8.2, 2.55], ronin: [15500, 51, 6.7, 7.6, 2.4],
+    berg: [11000, 47.4, 5.1, 6.4, 2.2], tarn: [14000, 48.6, 5.3, 6.8, 2.25], block: [19000, 45, 4.5, 5.9, 2.1], warden: [16000, 45.6, 4.7, 6.1, 2.15], summit: [21000, 50.4, 6, 6.8, 2.25], highland: [24000, 48.6, 5.2, 6.4, 2.15], orso: [32000, 54, 6.9, 7.2, 2.25],
+    grand: [18000, 53.4, 6.2, 7.4, 2.35], regent: [22000, 52.2, 5.8, 6.9, 2.2], monarch: [34000, 52.8, 5.7, 6.8, 2.15], kurve: [45000, 58.8, 7.9, 8.6, 2.5], lince: [62000, 60, 8.3, 8.6, 2.5], saetta: [85000, 60.6, 8.9, 8.9, 2.5], falke: [120000, 61.8, 9.8, 9.1, 2.55], celeste: [180000, 63, 10.6, 9, 2.45],
+  }, list = {}, BEST = { top: 61, acc: 9.4, grip: 8.9 };
   for (const m of MODELS.list) { const [price, top, acc, grip, turn] = N[m.k]; list[m.k] = { name: m.make + ' ' + m.name, body: m.k, kind: m.kind, paint: m.paint, price, top, acc, grip, turn }; }
   const forSale = kind => Object.keys(list).filter(k => list[k].kind === kind).sort((a, b) => list[a].price - list[b].price);
   const paints = [0xc4121f, 0xe0a010, 0x0f7d78, 0x1f48b8, 0xdcdcd8, 0x5a2a9c, 0xd8561a, 0x24252b];
