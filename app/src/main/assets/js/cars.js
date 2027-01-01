@@ -1,7 +1,7 @@
 // Car catalogue, low-poly bodies and small prop meshes.
 'use strict';
 const CARS = (() => {
-  // Everything about how a car drives and what it costs. top m/s (shown times 4), acc m/s2, grip and turn for the corners
+  // Everything about how a car drives and what it costs. top m/s (shown times KMH), acc m/s2, grip and turn for the corners
   const N = { // price, top, acc, grip, turn
     pico: [1800, 45, 4.5, 6.6, 2.4], kite: [3200, 47, 4.8, 6.4, 2.5], sora: [4800, 49, 5, 7.2, 2.5], dt: [6500, 50, 5.2, 7.2, 2.35], gekko: [7500, 51, 5.4, 7.3, 2.45], strom: [8500, 52, 5.4, 7.4, 2.4], hayate: [9800, 52.5, 5.7, 7.3, 2.45], tengu: [12000, 53, 6.3, 8.2, 2.5], oni: [13500, 54, 6.3, 8, 2.45], tsubame: [14500, 54.5, 6.4, 8.2, 2.55], ronin: [15500, 55, 6.6, 7.6, 2.4],
     berg: [11000, 49, 5, 6.4, 2.2], tarn: [14000, 51, 5.3, 6.8, 2.25], block: [19000, 45, 4.5, 5.9, 2.1], warden: [16000, 46, 4.7, 6.1, 2.15], summit: [21000, 54, 5.9, 6.8, 2.25], highland: [24000, 51, 5.2, 6.4, 2.15], orso: [32000, 60, 6.8, 7.2, 2.25],
