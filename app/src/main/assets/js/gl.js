@@ -309,6 +309,7 @@ const GFX = (() => {
     for (let i = 0, w = 0; i < n; i++, w += 9) { const o = (Math.floor(i / PART) + 1) * 6; for (let k = 0; k < 3; k++) { const v = f[w + k]; if (v < B[o + k]) B[o + k] = v; if (v > B[o + 3 + k]) B[o + 3 + k] = v; } }
     for (let o = 6; o < B.length; o += 6) for (let k = 0; k < 3; k++) { if (B[o + k] < B[k]) B[k] = B[o + k]; if (B[o + 3 + k] > B[3 + k]) B[3 + k] = B[o + 3 + k]; } return B; // the first box holds them all
   }
+  const part = v => { const ab = pack(v), n = v.length / 14; return { ab, n, B: boxes(ab, n) }; };
   class Buf {
     constructor(arr, dyn) {
       this.vao = gl.createVertexArray(); this.b = gl.createBuffer(); this.dyn = dyn; this.n = 0;
@@ -316,12 +317,15 @@ const GFX = (() => {
       [[3, gl.FLOAT, false, 0], [3, gl.BYTE, true, 12], [4, gl.UNSIGNED_BYTE, true, 16], [2, gl.FLOAT, false, 20], [2, gl.FLOAT, false, 28]].forEach(([k, t, nm, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, k, t, nm, 36, o); });
       if (arr) this.set(arr);
     }
-    set(arr) { const q = arr instanceof ArrayBuffer ? arr : pack(arr); this.n = q.byteLength / 36; gl.bindBuffer(gl.ARRAY_BUFFER, this.b); gl.bufferData(gl.ARRAY_BUFFER, q, this.dyn ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW); this.box = this.dyn ? null : boxes(q, this.n); }
+    set(arr) { const q = arr instanceof ArrayBuffer ? arr : pack(arr); this.n = q.byteLength / 36; gl.bindBuffer(gl.ARRAY_BUFFER, this.b); gl.bufferData(gl.ARRAY_BUFFER, q, this.dyn ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW); this.box = this.dyn ? null : boxes(q, this.n); this.at = null; }
+    // or filled bit by bit: first the room for n corners, then the parts (see part) one after the other
+    room(n) { this.n = 0; this.box = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; this.at = []; gl.bindBuffer(gl.ARRAY_BUFFER, this.b); gl.bufferData(gl.ARRAY_BUFFER, n * 36, gl.STATIC_DRAW); return this; }
+    add(p) { gl.bindBuffer(gl.ARRAY_BUFFER, this.b); gl.bufferSubData(gl.ARRAY_BUFFER, this.n * 36, p.ab); const B = this.box; for (let k = 0; k < 3; k++) { B[k] = Math.min(B[k], p.B[k]); B[3 + k] = Math.max(B[3 + k], p.B[3 + k]); } for (let i = 6, o = 0; o < p.n; i += 6, o += PART) { this.at.push(this.n + o); for (let k = 0; k < 6; k++) B.push(p.B[i + k]); } this.n += p.n; }
     free() { gl.deleteBuffer(this.b); gl.deleteVertexArray(this.vao); this.n = 0; }
     draw() { if (!this.n) return; gl.bindVertexArray(this.vao); gl.drawArrays(gl.TRIANGLES, 0, this.n); }
     drawSeen(sh) { // a mesh that stands still: only the pieces in the picture
       if (!this.n) return; const B = this.box; if (!B) return this.draw(); if (!boxIn(B, 0, sh)) return; if (this.n <= PART) return this.draw(); let a = -1; gl.bindVertexArray(this.vao);
-      for (let i = 0, k = 6; i < this.n; i += PART, k += 6) { const y = boxIn(B, k, sh); if (y && a < 0) a = i; if (!y && a >= 0) { gl.drawArrays(gl.TRIANGLES, a, i - a); a = -1; } } if (a >= 0) gl.drawArrays(gl.TRIANGLES, a, this.n - a);
+      const at = this.at, m = at ? at.length : Math.ceil(this.n / PART); for (let j = 0, k = 6; j < m; j++, k += 6) { const i = at ? at[j] : j * PART, y = boxIn(B, k, sh); if (y && a < 0) a = i; if (!y && a >= 0) { gl.drawArrays(gl.TRIANGLES, a, i - a); a = -1; } } if (a >= 0) gl.drawArrays(gl.TRIANGLES, a, this.n - a);
     }
     seenAt(m, sh) { // a mesh at a place: the ball around it
       const B = this.box; if (!this.n || !B) return !!this.n; let r = 0; for (let k = 0; k < 3; k++) { const q = Math.max(Math.abs(B[k]), Math.abs(B[3 + k])); r += q * q * (m[k * 4] ** 2 + m[k * 4 + 1] ** 2 + m[k * 4 + 2] ** 2); } r = Math.sqrt(r); const x = m[12], y = m[13], z = m[14]; BALL[0] = x - r; BALL[1] = y - r; BALL[2] = z - r; BALL[3] = x + r; BALL[4] = y + r; BALL[5] = z + r; return boxIn(BALL, 0, sh);
@@ -412,5 +416,5 @@ const GFX = (() => {
     gl.activeTexture(gl.TEXTURE0); s.vp = VP;
   }
   const project = (VP, x, y, z) => { const c = i => VP[i] * x + VP[4 + i] * y + VP[8 + i] * z + VP[12 + i], w = c(3); return w > 0 ? [(c(0) / w + 1) / 2 * canvas.clientWidth, (1 - c(1) / w) / 2 * canvas.clientHeight] : null; };
-  return { setStyle: x => style = x, Mesh, Buf, pack, model, look, inView, render, texture, hex, project, canvas, gl, setTier: t => tier = t, getTier: () => tier, setQuality: q => quality = q, getQuality: () => quality };
+  return { setStyle: x => style = x, Mesh, Buf, pack, part, model, look, inView, render, texture, hex, project, canvas, gl, setTier: t => tier = t, getTier: () => tier, setQuality: q => quality = q, getQuality: () => quality };
 })();
