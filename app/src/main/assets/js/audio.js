@@ -36,8 +36,8 @@ const SND = (() => {
   return {
     start, tick, hush() { if (A) A.suspend().catch(() => {}); }, wake() { if (A) A.resume().catch(() => {}); },
     rain(k) { if (A) rainG.gain.setTargetAtTime(k * .16, A.currentTime, .4); },
-    engine(v, gas, slip, live) {
-      if (!A) return; const t = A.currentTime, g = [0, 9, 18, 29, 42, 58, 110]; v = Math.min(v, 109); let k = 0; while (v > g[k + 1]) k++; const f = 48 + ((v - g[k]) / (g[k + 1] - g[k])) * 62 + k * 6;
+    engine(v, gas, slip, live, top) { // the gears follow the top speed of the car, so that every car is at high revs in its last gear when it is flat out
+      if (!A) return; const t = A.currentTime, g = [0, .14, .29, .46, .65, .85, 1.18].map(x => x * top); v = Math.min(v, 1.17 * top); let k = 0; while (v > g[k + 1]) k++; const f = 48 + ((v - g[k]) / (g[k + 1] - g[k])) * 62 + k * 6;
       eng.frequency.setTargetAtTime(f, t, .05); eng2.frequency.setTargetAtTime(f / 2, t, .05); lp.frequency.setTargetAtTime(260 + gas * 700 + Math.min(v, 60) * 14, t, .08);
       engG.gain.setTargetAtTime(live ? .1 + gas * .1 : 0, t, .08); skid.gain.setTargetAtTime(live ? Math.min(.22, slip * .04) : 0, t, .04);
     },
