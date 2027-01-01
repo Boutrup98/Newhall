@@ -176,6 +176,9 @@ const GFX = (() => {
     if(m==11){ col=mix(vec3(dot(col,vec3(.3,.6,.1))),col,.72)*.62; col*=.7+.6*ns(vW.xz*3.+vW.y*2.); }
     if(m==5){ vec3 t=pow(texture(tex,vU).rgb,vec3(2.2)); col=t; E=t*emis*.95; }
     if(m==23) E=col*(.8+emis*2.4); // a traffic light: clear in daylight too
+    #ifdef WALL
+    if(m==25) E=col/max(max(col.r,col.g),max(col.b,.02))*winLit*1.5; // a large lit window: some glow, but the building still shows
+    #endif
     if(m==2){ E=col*(.12+emis*2.9);
     #ifdef STUDIO
     E=col*1.9;
@@ -256,15 +259,13 @@ const GFX = (() => {
   // Mesh builder ------------------------------------------------------------
   class Mesh {
     constructor() { this.v = []; }
-    quad(a, b, c, d, col, mat, uv, dim) {
-      const C = typeof col === 'number' ? hex(col) : col;
-      const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
-      let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
-      const L = Math.hypot(...n) || 1; n = n.map(x => x / L);
-      const w = Math.hypot(...e1), h = Math.hypot(...e2);
-      uv = uv || [[0, 0], [w, 0], [w, h], [0, h]]; dim = dim || [w, h];
-      const P = [a, b, c, d];
-      for (const i of [0, 1, 2, 0, 2, 3]) this.v.push(...P[i], ...n, ...C, mat, ...uv[i], ...dim);
+    quad(a, b, c, d, col, mat, uv, dim) { // called a million times while the city is built, so it makes no arrays of its own
+      let r, g, l; if (typeof col === 'number') { r = (col >> 16 & 255) / 255; g = (col >> 8 & 255) / 255; l = (col & 255) / 255; } else { r = col[0]; g = col[1]; l = col[2]; }
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], wx = d[0] - a[0], wy = d[1] - a[1], wz = d[2] - a[2]; let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const L = Math.hypot(nx, ny, nz) || 1; nx /= L; ny /= L; nz /= L;
+      const w = Math.hypot(ux, uy, uz), h = Math.hypot(wx, wy, wz), D0 = dim ? dim[0] : w, D1 = dim ? dim[1] : h, v = this.v;
+      const a0 = uv ? uv[0][0] : 0, a1 = uv ? uv[0][1] : 0, b0 = uv ? uv[1][0] : w, b1 = uv ? uv[1][1] : 0, c0 = uv ? uv[2][0] : w, c1 = uv ? uv[2][1] : h, d0 = uv ? uv[3][0] : 0, d1 = uv ? uv[3][1] : h;
+      v.push(a[0], a[1], a[2], nx, ny, nz, r, g, l, mat, a0, a1, D0, D1, b[0], b[1], b[2], nx, ny, nz, r, g, l, mat, b0, b1, D0, D1, c[0], c[1], c[2], nx, ny, nz, r, g, l, mat, c0, c1, D0, D1);
+      v.push(a[0], a[1], a[2], nx, ny, nz, r, g, l, mat, a0, a1, D0, D1, c[0], c[1], c[2], nx, ny, nz, r, g, l, mat, c0, c1, D0, D1, d[0], d[1], d[2], nx, ny, nz, r, g, l, mat, d0, d1, D0, D1);
       return this;
     }
     // frustum: base rect at y0, top rect at y1
@@ -278,7 +279,7 @@ const GFX = (() => {
       const a = cx - sx / 2, b = cx + sx / 2, c = cz - sz / 2, d = cz + sz / 2;
       return this.fr(a, b, c, d, y, a, b, c, d, y + sy, col, mat, top, topMat);
     }
-    vx(p, n, col, mat) { const C = typeof col === 'number' ? hex(col) : col; this.v.push(...p, ...n, ...C, mat, 0, 0, 9, 9); }
+    vx(p, n, col, mat) { const k = typeof col === 'number'; this.v.push(p[0], p[1], p[2], n[0], n[1], n[2], k ? (col >> 16 & 255) / 255 : col[0], k ? (col >> 8 & 255) / 255 : col[1], k ? (col & 255) / 255 : col[2], mat, 0, 0, 9, 9); }
     grid(P, C) { // P[i][j] points, smooth normals; C(i,j) -> [col,mat] or null
       const n = P.length, k = P[0].length, N = P.map(r => r.map(() => [0, 0, 0])); for (let i = 0; i < n - 1; i++) for (let j = 0; j < k - 1; j++) { const a = P[i][j], b = P[i + 1][j], c = P[i + 1][j + 1], d = P[i][j + 1], u = [0, 1, 2].map(q => c[q] - a[q]), v = [0, 1, 2].map(q => d[q] - b[q]), x = cross(u, v); for (const [e, f] of [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]) for (let q = 0; q < 3; q++) N[e][f][q] += x[q]; }
       for (const r of N) r.forEach((v, i) => r[i] = norm(v)); for (let i = 0; i < n - 1; i++) for (let j = 0; j < k - 1; j++) { const c = C(i, j); if (c) for (const [e, f] of [[i, j], [i + 1, j], [i + 1, j + 1], [i, j], [i + 1, j + 1], [i, j + 1]]) this.vx(P[e][f], N[e][f], c[0], c[1]); } return this; }
@@ -290,11 +291,23 @@ const GFX = (() => {
     beam(x0, x1, z, w, y, k) { return this.quad([x0, y, z + w], [x1, y, z + w], [x1, y, z - w], [x0, y, z - w], [1, 1, 1], 22, [[-1, 1], [1, 1], [1, -1], [-1, -1]], [k, 0]); } // a headlight
     build() { const b = new Buf(this.v); this.v = []; return b; }
   }
+  const BALL = new Float32Array(6);
   // 14 numbers per vertex packed into 36 bytes
   function pack(arr) {
     const n = arr.length / 14, ab = new ArrayBuffer(n * 36), f = new Float32Array(ab), i8 = new Int8Array(ab), u8 = new Uint8Array(ab);
     for (let i = 0, a = 0, w = 0, b = 0; i < n; i++, a += 14, w += 9, b += 36) { f[w] = arr[a]; f[w + 1] = arr[a + 1]; f[w + 2] = arr[a + 2]; for (let k = 0; k < 3; k++) { i8[b + 12 + k] = Math.round(arr[a + 3 + k] * 127); u8[b + 16 + k] = Math.round(arr[a + 6 + k] * 255); } u8[b + 19] = arr[a + 9]; f[w + 5] = arr[a + 10]; f[w + 6] = arr[a + 11]; f[w + 7] = arr[a + 12]; f[w + 8] = arr[a + 13]; }
     return ab;
+  }
+  // What a camera can see. A mesh knows the box around every piece of PART corners, so that whatever lies outside the picture is never sent to be drawn
+  const PART = 1200; let cam = null;
+  function planes(m) { const P = []; for (const [i, s] of [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1], [2, -1]]) P.push(m[3] + s * m[i], m[7] + s * m[4 + i], m[11] + s * m[8 + i], m[15] + s * m[12 + i]); return P; }
+  const sees = (P, x0, y0, z0, x1, y1, z1) => { for (let i = 0; i < 24; i += 4) { const a = P[i], b = P[i + 1], c = P[i + 2]; if (a * (a > 0 ? x1 : x0) + b * (b > 0 ? y1 : y0) + c * (c > 0 ? z1 : z0) + P[i + 3] < 0) return false; } return true; };
+  // sh: [x, z] when the box falls on the street as a shadow, this far for each metre of height
+  const boxIn = (B, i, sh) => { if (!sh) return sees(cam, B[i], B[i + 1], B[i + 2], B[i + 3], B[i + 4], B[i + 5]); const t = Math.max(0, B[i + 4]), X = -sh[0] * t, Z = -sh[1] * t; return sees(cam, B[i] + Math.min(0, X), 0, B[i + 2] + Math.min(0, Z), B[i + 3] + Math.max(0, X), .2, B[i + 5] + Math.max(0, Z)); };
+  function boxes(ab, n) {
+    const f = new Float32Array(ab), B = new Float32Array((Math.ceil(n / PART) + 1) * 6); for (let i = 0; i < B.length; i += 6) { B[i] = B[i + 1] = B[i + 2] = 1e9; B[i + 3] = B[i + 4] = B[i + 5] = -1e9; }
+    for (let i = 0, w = 0; i < n; i++, w += 9) { const o = (Math.floor(i / PART) + 1) * 6; for (let k = 0; k < 3; k++) { const v = f[w + k]; if (v < B[o + k]) B[o + k] = v; if (v > B[o + 3 + k]) B[o + 3 + k] = v; } }
+    for (let o = 6; o < B.length; o += 6) for (let k = 0; k < 3; k++) { if (B[o + k] < B[k]) B[k] = B[o + k]; if (B[o + 3 + k] > B[3 + k]) B[3 + k] = B[o + 3 + k]; } return B; // the first box holds them all
   }
   class Buf {
     constructor(arr, dyn) {
@@ -303,9 +316,16 @@ const GFX = (() => {
       [[3, gl.FLOAT, false, 0], [3, gl.BYTE, true, 12], [4, gl.UNSIGNED_BYTE, true, 16], [2, gl.FLOAT, false, 20], [2, gl.FLOAT, false, 28]].forEach(([k, t, nm, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, k, t, nm, 36, o); });
       if (arr) this.set(arr);
     }
-    set(arr) { const q = arr instanceof ArrayBuffer ? arr : pack(arr); this.n = q.byteLength / 36; gl.bindBuffer(gl.ARRAY_BUFFER, this.b); gl.bufferData(gl.ARRAY_BUFFER, q, this.dyn ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW); }
+    set(arr) { const q = arr instanceof ArrayBuffer ? arr : pack(arr); this.n = q.byteLength / 36; gl.bindBuffer(gl.ARRAY_BUFFER, this.b); gl.bufferData(gl.ARRAY_BUFFER, q, this.dyn ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW); this.box = this.dyn ? null : boxes(q, this.n); }
     free() { gl.deleteBuffer(this.b); gl.deleteVertexArray(this.vao); this.n = 0; }
     draw() { if (!this.n) return; gl.bindVertexArray(this.vao); gl.drawArrays(gl.TRIANGLES, 0, this.n); }
+    drawSeen(sh) { // a mesh that stands still: only the pieces in the picture
+      if (!this.n) return; const B = this.box; if (!B) return this.draw(); if (!boxIn(B, 0, sh)) return; if (this.n <= PART) return this.draw(); let a = -1; gl.bindVertexArray(this.vao);
+      for (let i = 0, k = 6; i < this.n; i += PART, k += 6) { const y = boxIn(B, k, sh); if (y && a < 0) a = i; if (!y && a >= 0) { gl.drawArrays(gl.TRIANGLES, a, i - a); a = -1; } } if (a >= 0) gl.drawArrays(gl.TRIANGLES, a, this.n - a);
+    }
+    seenAt(m, sh) { // a mesh at a place: the ball around it
+      const B = this.box; if (!this.n || !B) return !!this.n; let r = 0; for (let k = 0; k < 3; k++) { const q = Math.max(Math.abs(B[k]), Math.abs(B[3 + k])); r += q * q * (m[k * 4] ** 2 + m[k * 4 + 1] ** 2 + m[k * 4 + 2] ** 2); } r = Math.sqrt(r); const x = m[12], y = m[13], z = m[14]; BALL[0] = x - r; BALL[1] = y - r; BALL[2] = z - r; BALL[3] = x + r; BALL[4] = y + r; BALL[5] = z + r; return boxIn(BALL, 0, sh);
+    }
   }
   // Matrices ----------------------------------------------------------------
   const I = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
@@ -319,6 +339,8 @@ const GFX = (() => {
     return mul(new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (F + n) / (n - F), -1, 0, 0, 2 * F * n / (n - F), 0]), V);
   }
   // model: forward = +x, heading turns x toward z; pitch lifts the nose; roll about forward
+  // The view of this frame, before it is drawn: is this box in it?
+  const look = s => { cam = planes(viewProj(s.eye, s.at, s.up || [0, 1, 0], s.fov, canvas.clientWidth / (canvas.clientHeight || 1))); }, inView = (...b) => !cam || sees(cam, ...b);
   function model(x, y, z, h = 0, pitch = 0, roll = 0, sx = 1, sy = sx, sz = sx) {
     const ch = Math.cos(h), sn = Math.sin(h), cp = Math.cos(pitch), sp = Math.sin(pitch), cr = Math.cos(roll), sr = Math.sin(roll);
     const X = [ch * cp, sp, sn * cp], R = [-sn, 0, ch], Uv = cross(R, X);
@@ -369,19 +391,19 @@ const GFX = (() => {
     resize(); const w = canvas.width, h = canvas.height, S = style; if (!T || T.w !== w || T.h !== h || T.tier !== tier) targets(w, h);
     const VP = viewProj(s.eye, s.at, s.up || [0, 1, 0], s.fov, w / h), L = norm(S.sun), F = s.focus || s.at, wet = T.m ? S.wet : 0; let U;
     const use = (pr, vp) => { U = pr; gl.useProgram(U.p); gl.uniform1i(U.tex, 0); gl.uniform1i(U.refl, 1); gl.uniform1i(U.noi, 2); gl.uniform1i(U.shad, 6); for (const k of ['sunC', 'skyC', 'horC', 'gndC', 'fogC', 'lampC']) gl.uniform3fv(U[k], S[k]); gl.uniform3fv(U.sunD, L); for (const k of ['emis', 'winLit', 'fogD']) gl.uniform1f(U[k], S[k]); gl.uniform1f(U.time, s.time); gl.uniform3fv(U.eye, s.eye); gl.uniform3fv(U.focus, F); gl.uniform1f(U.wet, wet); gl.uniform1f(U.rain, S.rain || 0); gl.uniform2f(U.res, w, h); gl.uniform3fv(U.lamps, s.lamps || NOLAMP); gl.uniform4fv(U.headP, s.headP ? [s.headP[0], s.headP[1], s.headP[2], s.headP[3] * Math.min(1, S.emis / 1.5)] : [0, 0, 0, 0]); gl.uniform3fv(U.headD, s.headD || [1, 0, 0]); gl.uniformMatrix4fv(U.VP, false, vp); gl.uniformMatrix4fv(U.M, false, I); gl.uniform3f(U.tint, 1, 1, 1); };
-    const world = a => { for (const b of a) b.draw(); }, items = f => { for (const it of s.items) if (f === 2 ? !it.noShadow : !f || it.mirror) { gl.uniformMatrix4fv(U.M, false, it.m); gl.uniform3fv(U.tint, it.tint || WHITE); if (U.lvA) { const v = it.lv; if (v) { gl.uniform4fv(U.lvA, v.a); gl.uniform3fv(U.lvC, v.c); } else gl.uniform4f(U.lvA, 0, 0, 0, 0); } (f === true && it.lo || it.buf).draw(); } gl.uniformMatrix4fv(U.M, false, I); gl.uniform3f(U.tint, 1, 1, 1); };
+    let fall = null; const world = a => { for (const b of a) b.drawSeen(fall); }, items = f => { for (const it of s.items) if ((f === 2 ? !it.noShadow : !f || it.mirror) && it.buf.seenAt(it.m, fall)) { gl.uniformMatrix4fv(U.M, false, it.m); gl.uniform3fv(U.tint, it.tint || WHITE); if (U.lvA) { const v = it.lv; if (v) { gl.uniform4fv(U.lvA, v.a); gl.uniform3fv(U.lvC, v.c); } else gl.uniform4f(U.lvA, 0, 0, 0, 0); } (f === true && it.lo || it.buf).draw(); } gl.uniformMatrix4fv(U.M, false, I); gl.uniform3f(U.tint, 1, 1, 1); };
     const clear = () => { gl.clearColor(...S.fogC, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); };
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.depthMask(true); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
     // sun shadows: red = buildings and trees, green = cars and street furniture
     gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindFramebuffer(gl.FRAMEBUFFER, T.sh.f); gl.viewport(0, 0, T.sh.w, T.sh.h); gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT);
-    if (S.shadow) { gl.disable(gl.DEPTH_TEST); use(PR.shadow, VP); gl.colorMask(true, false, false, false); world(s.walls); gl.colorMask(false, true, false, false); items(2); gl.colorMask(true, true, true, true); gl.enable(gl.DEPTH_TEST); }
+    if (S.shadow) { gl.disable(gl.DEPTH_TEST); use(PR.shadow, VP); cam = planes(VP); fall = [L[0] / Math.max(L[1], .3), L[2] / Math.max(L[1], .3)]; gl.colorMask(true, false, false, false); world(s.walls); gl.colorMask(false, true, false, false); items(2); fall = null; gl.colorMask(true, true, true, true); gl.enable(gl.DEPTH_TEST); }
     gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, T.sh.t); gl.activeTexture(gl.TEXTURE0);
-    if (wet) { gl.bindFramebuffer(gl.FRAMEBUFFER, T.m.f); gl.viewport(0, 0, T.m.w, T.m.h); clear(); use(PR.refl, mul(VP, new Float32Array([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]))); world(s.mirror); items(true); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.m.t); gl.activeTexture(gl.TEXTURE0); }
+    if (wet) { gl.bindFramebuffer(gl.FRAMEBUFFER, T.m.f); gl.viewport(0, 0, T.m.w, T.m.h); clear(); const MP = mul(VP, new Float32Array([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])); cam = planes(MP); use(PR.refl, MP); world(s.mirror); items(true); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.m.t); gl.activeTexture(gl.TEXTURE0); }
     // nearest things first, so hidden pixels are never shaded
-    gl.bindFramebuffer(gl.FRAMEBUFFER, T.c); gl.viewport(0, 0, w, h); clear(); use(s.studio ? PR.studio : PR.item, VP); items(); use(PR.wall, VP); world(s.walls); use(PR.ground, VP); world(s.ground); if (s.soft) { use(PR.soft, VP); s.soft.draw(); }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, T.c); gl.viewport(0, 0, w, h); clear(); cam = planes(VP); use(s.studio ? PR.studio : PR.item, VP); items(); use(PR.wall, VP); world(s.walls); use(PR.ground, VP); world(s.ground); if (s.soft) { use(PR.soft, VP); s.soft.drawSeen(); }
     if (!s.cut) { use(PR.sky, VP); gl.depthMask(false); gl.uniformMatrix4fv(U.M, false, model(...s.eye)); sky.draw(); }
-    use(PR.blend, VP); gl.enable(gl.BLEND); gl.depthMask(false); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); for (const it of s.blobs || []) { gl.uniformMatrix4fv(U.M, false, it.m); it.buf.draw(); } gl.uniformMatrix4fv(U.M, false, I); if (s.studio) { use(PR.glass, VP); for (const it of s.glass || []) { gl.uniformMatrix4fv(U.M, false, it.m); it.buf.draw(); } gl.uniformMatrix4fv(U.M, false, I); } if (s.skid) s.skid.draw(); gl.blendFunc(gl.ONE, gl.ONE); for (const b of s.glows) b.draw(); for (const it of s.glowItems) { gl.uniformMatrix4fv(U.M, false, it.m); it.buf.draw(); }
-    gl.uniformMatrix4fv(U.M, false, I); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); if (s.dyn) s.dyn.draw();
+    use(PR.blend, VP); gl.enable(gl.BLEND); gl.depthMask(false); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); for (const it of s.blobs || []) { gl.uniformMatrix4fv(U.M, false, it.m); it.buf.draw(); } gl.uniformMatrix4fv(U.M, false, I); if (s.studio) { use(PR.glass, VP); for (const it of s.glass || []) { gl.uniformMatrix4fv(U.M, false, it.m); it.buf.draw(); } gl.uniformMatrix4fv(U.M, false, I); } if (s.skid) s.skid.draw(); gl.blendFunc(gl.ONE, gl.ONE); for (const b of s.glows) b.drawSeen(); for (const it of s.glowItems) if (it.buf.seenAt(it.m)) { gl.uniformMatrix4fv(U.M, false, it.m); it.buf.draw(); }
+    gl.uniformMatrix4fv(U.M, false, I); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); if (s.arrows) s.arrows.draw(); if (s.dyn) s.dyn.draw();
     if (S.rain > .02) { gl.useProgram(rprog); gl.bindVertexArray(evao); gl.uniformMatrix4fv(RU.VP, false, VP); gl.uniform3fv(RU.at, s.at); gl.uniform1f(RU.time, s.time % 600); gl.uniform1f(RU.asp, w / h); gl.uniform3fv(RU.col, S.horC.map((v, i) => v * .8 + S.lampC[i] * .12 + .05)); gl.disable(gl.CULL_FACE); gl.drawArrays(gl.TRIANGLES, 0, 6 * Math.round([500, 1000, 1500][tier] * S.rain)); }
     gl.disable(gl.BLEND); gl.depthMask(true);
     if (T.ms) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T.c); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T.r.f); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]); } else gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);
@@ -390,5 +412,5 @@ const GFX = (() => {
     gl.activeTexture(gl.TEXTURE0); s.vp = VP;
   }
   const project = (VP, x, y, z) => { const c = i => VP[i] * x + VP[4 + i] * y + VP[8 + i] * z + VP[12 + i], w = c(3); return w > 0 ? [(c(0) / w + 1) / 2 * canvas.clientWidth, (1 - c(1) / w) / 2 * canvas.clientHeight] : null; };
-  return { setStyle: x => style = x, Mesh, Buf, pack, model, render, texture, hex, project, canvas, gl, setTier: t => tier = t, getTier: () => tier, setQuality: q => quality = q, getQuality: () => quality };
+  return { setStyle: x => style = x, Mesh, Buf, pack, model, look, inView, render, texture, hex, project, canvas, gl, setTier: t => tier = t, getTier: () => tier, setQuality: q => quality = q, getQuality: () => quality };
 })();

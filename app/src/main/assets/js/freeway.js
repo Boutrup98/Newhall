@@ -4,7 +4,7 @@
 const FREEWAY = {
   NAMES: ['CITY CENTRE', 'PORT', 'UPSTATE', 'BEACHFRONT', 'AIRPORT', 'RESIDENTIAL'], // on rows 30 and 31 of the sign atlas, three on each
   draw(T) {
-    const { M, R, rr, put, prop, solid, strip, onWay, ramps, open } = T, WH = 0xf4f1ea, YE = 0xe6b23a, ST = 0xb9bec2, DK = 0x2b2d30, AS = 0x434348, GREEN = 0x1f6a4a, OUT = 13.6, ring = M.edges.filter(e => e.kind === 'hwy');
+    const { M, R, rr, add, quiet, put, prop, solid, strip, onWay, ramps, open } = T, WH = 0xf4f1ea, YE = 0xe6b23a, ST = 0xb9bec2, DK = 0x2b2d30, AS = 0x434348, GREEN = 0x1f6a4a, OUT = 13.6, ring = M.edges.filter(e => e.kind === 'hwy');
     const DEST = { city: 0, port: 1, farm: 2, green: 2, lux: 3, res: 5 };
     // where a side road leads: follow it for a while; and what comes on the ring road itself, other than that
     const leads = h => { if (h.e.name === 'Airport Rd') return 4; let e = h.e, f = h.f, l = 0; while ((l += e.len) < 330) { const id = f ? e.b : e.a, q = M.nodes[id].arms.find(a => a.e !== e && a.e.name === e.name); if (!q) break; e = q.e; f = q.f; } const p = M.at(e, f ? e.len - 6 : 6); return DEST[M.zoneAt(p.x, p.z)] ?? 0; };
@@ -16,6 +16,7 @@ const FREEWAY = {
     for (const e of ring) {
       const s0 = e.s0 + 1, s1 = e.s1 - 1, m0 = s0 + 9, m1 = s1 - 9, P = (s, o) => M.at(e, s, o), at = (s, o, fn) => { const p = P(s, o); put(p.x, p.z, p.h, fn); }, hard = (s, o, hx, hz, H) => { const p = P(s, o); solid(p.x, p.z, hx, hz, p.h, H); }, river = s => { const p = P(s, 0); return Math.abs(M.riverDist(p.x, p.z)) < M.RW + 9; };
       for (const d of [-1, 1]) for (let s = e.s0; s < e.s1 - 1; s += 8) { const t = Math.min(s + 8, e.s1); if (!river(s) && !river(t)) strip(e, s, t, d > 0 ? 11.9 : -OUT, d > 0 ? OUT : -11.9, -.002, AS, 0); }
+      quiet(() => { for (const d of [-1, 1]) { const k = d > 0 ? 'r' : 'l', a = Math.min(e.s0, e.trim[0][k]), b = Math.max(e.s1, e.len - e.trim[1][k]); for (const [s, t] of [[a, e.s0], [e.s1, b]]) if (t - s > .5) strip(e, s, t, d > 0 ? 11.9 : -OUT, d > 0 ? OUT : -11.9, -.002, AS, 0); /* on past the lights, as far as the side of the road is straight */ for (const [s, t] of [[a, Math.max(0, a - 4)], [b, Math.min(e.len, b + 4)]]) if (Math.abs(s - t) > .5) { const A = P(s, d * 11.8), B = P(s, d * OUT), C = P(t, d * 11.8), m = P((s + t) / 2, d * 12); add(m.x, m.z, L => { const Q = [A, B, C], cw = (B.x - A.x) * (C.z - A.z) - (B.z - A.z) * (C.x - A.x) > 0; if (cw) Q.reverse(); L.s.quad(...[Q[0], Q[1], Q[2], Q[2]].map(q => [q.x, -.002, q.z]), AS, 0); }); } } }); // the edge runs out softly at a crossing
       const line = (o, w, a, b, col) => strip(e, a, b, o - w / 2, o + w / 2, .034, col, 4, 12); for (const d of [-1, 1]) { line(d * 1.3, .2, s0, s1, YE); line(d * 11.3, .26, s0, s1, WH); for (let s = s0 + 5; s < s1 - 6; s += 16) line(d * 6.2, .24, s, s + 6, WH); }
       if (m1 - m0 > 8) {
         strip(e, m0, m1, -.95, .95, .02, 0x6a6a6c, 0); let i = 0; for (let s = m0; s < m1 - .5; s += 6, i++) { const l = Math.min(6, m1 - s), k = i; hard(s + l / 2, 0, l / 2 + .05, .5, 1.1); at(s + l / 2, 0, L => { const m = L.c; m.box(0, 0, 0, l + .12, .28, 1, 0xc4c0b6); m.box(0, .28, 0, l + .12, .75, .44, 0xd2cec4, 0, 0xdedad0); if (k % 2 === 0) for (const d of [-1, 1]) m.box(0, .62, d * .24, .3, .16, .04, 0xffb030, 2); }); }
