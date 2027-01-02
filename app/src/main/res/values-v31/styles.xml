@@ -1,0 +1,8 @@
+<resources>
+    <!-- Android 12 and up shows its own start screen first: plain dark, so that it goes straight over into the loading screen -->
+    <style name="Game" parent="android:Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/start</item>
+        <item name="android:windowSplashScreenBackground">@color/start</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
+</resources>
